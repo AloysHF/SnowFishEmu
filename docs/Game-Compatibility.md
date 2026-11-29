@@ -1,8 +1,8 @@
 # Game Compatibility
 
 Status of the SnowFish application corpus against the current build.
-The tables report the screen or behavior observed in scripted headless
-runs and identify titles with verified gameplay.
+The table reports the screen or behavior observed in scripted headless
+runs and identifies titles with verified gameplay.
 
 The billing service reports "present" by default (the +0x4C slot
 returns 1): the platform is a handset with a SIM, so the SDK's pay
@@ -33,36 +33,26 @@ Keep each companion resource container beside its executable package.
 The script uses the title-specific input and frame count where available.
 For other packages it captures after 200 frames without input by default.
 Each PNG is named after the directory containing the executable package.
-The website gallery uses the screenshot links and captions in these tables.
+The website gallery uses the screenshot links and captions in this table.
 
-### Verified gameplay
+Verified titles are listed first with the gameplay their scripted replays
+reach. The remaining rows report how far each package ran during capture —
+a title screen, menu, or prompt records the observed result. The input
+check uses six key presses at frames 30, 60, 90, 120, 150 and 180, with
+keys 10, 10, 5, 5, 10 and 5.
 
-| Title | Screenshot | Status | Notes |
+| Title | Package prefix | Screenshot | Status |
 |---|---|---|---|
-| 五子棋 (trunk) | <img src="images/五子棋.png" width="120" alt="五子棋"> | **playable** | The wooden gobang board with a working cursor; directional keys move it and OK places a stone |
-| (终身)三国危城无双 | <img src="images/(终身)三国危城无双.png" width="120" alt="三国危城无双"> | **playable** | The country selection screen shows individual map markers, a transparent portrait overlay and the 确定 / 取消 softkeys. The tower-defence tutorial follows. |
-| 巨作RPG曹操冢 (Mengde) | <img src="images/巨作RPG曹操冢.png" width="120" alt="巨作RPG曹操冢"> | **playable** | Gameplay with the help dialog text readable (如当前武器为铲子时，可长按确定/5号键挖地) |
-| 曹操冢超豪华版 (Mengde i) | <img src="images/曹操冢超豪华版（增BOSS，剧情）.png" width="120" alt="曹操冢超豪华版"> | **playable** | Gameplay; the help bar renders (按数字键3可以查看大地图显示) and the sprite pages load |
-| 永恒魔塔 (yonghengmota) | <img src="images/永恒魔塔.png" width="120" alt="永恒魔塔"> | **playable** | The music prompt and title artwork are centered. Dialogue and movement continue past the original trial deadline in the default offline configuration. |
-| 胭脂戏游龙 (yzxyl) | <img src="images/胭脂戏游龙.png" width="120" alt="胭脂戏游龙"> | **playable** | The opening story wraps across three lines. 西门庆居 shows the dialogue cue and movement tutorial inside their center panel. |
-| 新星际撞球 (StarBall) | <img src="images/新星际撞球.png" width="120" alt="新星际撞球"> | **playable** | Arrow keys navigate the main menu and level selection. Losing the last ball offline replenishes the three paddles and resumes the round. |
-| 新鬼吹灯 (Mengde pe) | <img src="images/新鬼吹灯.png" width="120" alt="新鬼吹灯"> | **playable** | The title, intro, and cave render. Movement resumes after Continue and after the first NPC dialogue |
-| 黄金矿工 (hjkg) | <img src="images/黄金矿工.png" width="120" alt="黄金矿工"> | **playable** | M on the title screen or Options → Start Game opens the original New Game / Level Select menu. |
-| 宇宙风暴 (yzfb) | <img src="images/宇宙风暴.png" width="120" alt="宇宙风暴"> | **playable** | New Game opens the scrolling first level. Confirming the revive and acknowledging its result resumes the level. |
-
-These ten titles arm the platform's `+0xAC` UI timer and use its
-selector-10 re-entry to update the display.
-
-### Startup and input checks
-
-These screens show how far each package ran during capture. A title screen,
-menu, or prompt records the observed result. Gameplay verification is
-listed separately above. The initial input check uses six key presses at
-frames 30, 60, 90, 120, 150 and 180, with keys 10, 10, 5, 5, 10 and 5.
-
-| Title | Package prefix | Screenshot | Observed state |
-|---|---|---|---|
-
+| 五子棋 | `trunk` | <img src="images/五子棋.png" width="120" alt="五子棋"> | **playable** — The wooden gobang board with a working cursor; directional keys move it and OK places a stone |
+| (终身)三国危城无双 | `SanguoTD8` | <img src="images/(终身)三国危城无双.png" width="120" alt="三国危城无双"> | **playable** — The country selection screen shows individual map markers, a transparent portrait overlay and the 确定 / 取消 softkeys. The tower-defence tutorial follows. |
+| 巨作RPG曹操冢 | `Mengde` | <img src="images/巨作RPG曹操冢.png" width="120" alt="巨作RPG曹操冢"> | **playable** — Gameplay with the help dialog text readable (如当前武器为铲子时，可长按确定/5号键挖地) |
+| 曹操冢超豪华版 | `Mengde i` | <img src="images/曹操冢超豪华版（增BOSS，剧情）.png" width="120" alt="曹操冢超豪华版"> | **playable** — Gameplay; the help bar renders (按数字键3可以查看大地图显示) and the sprite pages load |
+| 永恒魔塔 | `yonghengmota` | <img src="images/永恒魔塔.png" width="120" alt="永恒魔塔"> | **playable** — The music prompt and title artwork are centered. Dialogue and movement continue past the original trial deadline in the default offline configuration. |
+| 胭脂戏游龙 | `yzxyl` | <img src="images/胭脂戏游龙.png" width="120" alt="胭脂戏游龙"> | **playable** — The opening story wraps across three lines. 西门庆居 shows the dialogue cue and movement tutorial inside their center panel. |
+| 新星际撞球 | `StarBall` | <img src="images/新星际撞球.png" width="120" alt="新星际撞球"> | **playable** — Arrow keys navigate the main menu and level selection. Losing the last ball offline replenishes the three paddles and resumes the round. |
+| 新鬼吹灯 | `Mengde pe` | <img src="images/新鬼吹灯.png" width="120" alt="新鬼吹灯"> | **playable** — The title, intro, and cave render. Movement resumes after Continue and after the first NPC dialogue |
+| 黄金矿工 | `hjkg` | <img src="images/黄金矿工.png" width="120" alt="黄金矿工"> | **playable** — M on the title screen or Options → Start Game opens the original New Game / Level Select menu. |
+| 宇宙风暴 | `yzfb` | <img src="images/宇宙风暴.png" width="120" alt="宇宙风暴"> | **playable** — New Game opens the scrolling first level. Confirming the revive and acknowledging its result resumes the level. |
 | 09武侠巨作龙狼传 | `llz` | <img src="images/09武侠巨作龙狼传.png" width="120" alt="09武侠巨作龙狼传"> | Resource prompt |
 | 爆笑军旗-荣誉勋章 | `Armychess` | <img src="images/爆笑军旗-荣誉勋章.png" width="120" alt="爆笑军旗-荣誉勋章"> | Title |
 | 病毒危机(新收费模式) | `VirusTD` | <img src="images/病毒危机(新收费模式).png" width="120" alt="病毒危机(新收费模式)"> | Menu |
@@ -110,6 +100,9 @@ frames 30, 60, 90, 120, 150 and 180, with keys 10, 10, 5, 5, 10 and 5.
 | 天使方块 | `AngelCube` | <img src="images/天使方块.png" width="120" alt="天使方块"> | Menu |
 | 愚人大师 | `YRDS2` | <img src="images/愚人大师.png" width="120" alt="愚人大师"> | Trial prompt |
 | CS反恐特警 | `fktj` | <img src="images/CS反恐特警.png" width="120" alt="CS反恐特警"> | First mission. City scenery renders and the pause menu returns to the mission. |
+
+These ten titles arm the platform's `+0xAC` UI timer and use its
+selector-10 re-entry to update the display.
 
 ## Reaching the play state
 
