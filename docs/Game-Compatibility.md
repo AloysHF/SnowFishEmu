@@ -17,9 +17,9 @@ The original game controls any result screen and gameplay changes. Both are on
 by default so every title launches the same way;
 `SF_FREE_PLAY=0` / `--no-free-play` and `SF_OFFLINE_HTTP=0` /
 `--no-offline-http` turn one off for diagnostics. The app-activate pump
-(selector 3) is on for SDKs that use it to repaint. The older SDK polls
-input on its UI timer after the boot resume. `--no-app-pump` disables
-the repeated event for diagnostics.
+(selector 3) is on for SDKs that use it to repaint. Builds with recognized
+stateful resume handlers poll input on their UI timers after the boot resume.
+`--no-app-pump` disables the repeated event for diagnostics.
 
 ## Corpus status
 
@@ -67,35 +67,35 @@ frames 30, 60, 90, 120, 150 and 180, with keys 10, 10, 5, 5, 10 and 5.
 | 爆笑军旗-荣誉勋章 | `Armychess` | <img src="images/爆笑军旗-荣誉勋章.png" width="120" alt="爆笑军旗-荣誉勋章"> | Title |
 | 病毒危机(新收费模式) | `VirusTD` | <img src="images/病毒危机(新收费模式).png" width="120" alt="病毒危机(新收费模式)"> | Menu |
 | 超级大富翁 | `cjdfw` | <img src="images/超级大富翁.png" width="120" alt="超级大富翁"> | **Board reached.** The scripted start sequence enters a new game and renders the board and player sprites. |
-| 超级女生梦工场 | `cjns` | <img src="images/超级女生梦工场.png" width="120" alt="超级女生梦工场"> | Audio prompt |
+| 超级女生梦工场 | `cjns` | <img src="images/超级女生梦工场.png" width="120" alt="超级女生梦工场"> | City map after confirming the audio prompt and starting a new game. |
 | 虫蛊奇侠1 | `cgqx` | <img src="images/虫蛊奇侠1.png" width="120" alt="虫蛊奇侠1"> | Title |
 | 虫蛊奇侠2 | `cgqx2` | <img src="images/虫蛊奇侠2.png" width="120" alt="虫蛊奇侠2"> | Audio prompt |
-| 打击者1945 | `djz1945` | <img src="images/打击者1945.png" width="120" alt="打击者1945"> | Audio prompt |
+| 打击者1945 | `djz1945` | <img src="images/打击者1945.png" width="120" alt="打击者1945"> | First level with the ocean backdrop spanning both halves of the screen. |
 | 地狱熔岩 | `diyurongyan` | <img src="images/地狱熔岩.png" width="120" alt="地狱熔岩"> | Menu |
-| 斗地主2009 | `newLander` | <img src="images/斗地主2009.png" width="120" alt="斗地主2009"> | Title |
-| 斗地主3人 | `LanderPoker3` | <img src="images/斗地主3人.png" width="120" alt="斗地主3人"> | Audio prompt |
+| 斗地主2009 | `newLander` | <img src="images/斗地主2009.png" width="120" alt="斗地主2009"> | Full title artwork and Start Game button. |
+| 斗地主3人 | `LanderPoker3` | <img src="images/斗地主3人.png" width="120" alt="斗地主3人"> | Character selection after the title transition completes. |
 | 夺宝奇兵 | `dbqb` | <img src="images/夺宝奇兵.png" width="120" alt="夺宝奇兵"> | Title |
 | 俄罗斯方块 | `FangKuai` | <img src="images/俄罗斯方块.png" width="120" alt="俄罗斯方块"> | Title |
-| 反恐精英 | `cs` | <img src="images/反恐精英.png" width="120" alt="反恐精英"> | Audio prompt |
-| 公主台球2008 | `pool2008` | <img src="images/公主台球2008.png" width="120" alt="公主台球2008"> | Trial prompt |
+| 反恐精英 | `cs` | <img src="images/反恐精英.png" width="120" alt="反恐精英"> | Start Game opens weapon selection after confirming audio. |
+| 公主台球2008 | `pool2008` | <img src="images/公主台球2008.png" width="120" alt="公主台球2008"> | Character selection after confirming the trial and audio prompts. |
 | 观音求签 | `gyqq` | <img src="images/观音求签.png" width="120" alt="观音求签"> | Audio prompt |
 | 黑白棋 | `trunk2` | <img src="images/黑白棋.png" width="120" alt="黑白棋"> | Trial prompt |
-| 欢天喜地斗地主 | `htxdddz` | <img src="images/欢天喜地斗地主.png" width="120" alt="欢天喜地斗地主"> | Trial prompt |
+| 欢天喜地斗地主 | `htxdddz` | <img src="images/欢天喜地斗地主.png" width="120" alt="欢天喜地斗地主"> | Complete mirrored menus and card table. Character confirmation reaches bidding. |
 | 角色幻想都市 | `sexycity` | <img src="images/角色幻想都市.png" width="120" alt="角色幻想都市"> | Menu |
-| 金庸群侠七书篇 | `jyqx` | <img src="images/金庸群侠七书篇.png" width="120" alt="金庸群侠七书篇"> | Audio prompt |
+| 金庸群侠七书篇 | `jyqx` | <img src="images/金庸群侠七书篇.png" width="120" alt="金庸群侠七书篇"> | Readable opening dialogue after audio confirmation and Start Game. The confirm key advances the dialogue. |
 | 劲乐派对 | `jypd` | <img src="images/劲乐派对.png" width="120" alt="劲乐派对"> | Menu |
 | 经典艺术百宝盒 | `Artist` | <img src="images/经典艺术百宝盒.png" width="120" alt="经典艺术百宝盒"> | Title |
 | 经典音乐百宝盒 | `musician` | <img src="images/经典音乐百宝盒.png" width="120" alt="经典音乐百宝盒"> | Title |
 | 绝代双娇 | `jdsj` | <img src="images/绝代双娇.png" width="120" alt="绝代双娇"> | Title. The sibling indexed pack supplies the title art and Start Game button. |
 | 狂刀伏魔录 | `kdfml` | <img src="images/狂刀伏魔录.png" width="120" alt="狂刀伏魔录"> | Audio prompt |
-| 雷电战机 | `ldzj` | <img src="images/雷电战机.png" width="120" alt="雷电战机"> | Audio prompt |
+| 雷电战机 | `ldzj` | <img src="images/雷电战机.png" width="120" alt="雷电战机"> | First level. Two left soft-key presses enter the level. The terrain scrolls behind individually clipped sprites, and left input moves the aircraft and its shots. |
 | 灵翼战机2上 | `MagicWingIIEp1` | <img src="images/灵翼战机2上.png" width="120" alt="灵翼战机2上"> | Title |
 | 灵翼战机2下 | `MagicWingIIEp2` | <img src="images/灵翼战机2下.png" width="120" alt="灵翼战机2下"> | Title |
 | 灵翼战机II外传 | `MagicWings2L` | <img src="images/灵翼战机II外传.png" width="120" alt="灵翼战机II外传"> | Title |
 | 乱世群英-三国麻将 | `SanguoMJ` | <img src="images/乱世群英-三国麻将.png" width="120" alt="乱世群英-三国麻将"> | Splash |
 | 麻将天后 | `Majiang` | <img src="images/麻将天后.png" width="120" alt="麻将天后"> | Menu |
 | 明星模仿秀-超级斗地主 | `ddz` | <img src="images/明星模仿秀-超级斗地主.png" width="120" alt="明星模仿秀-超级斗地主"> | Title. A fresh boot opens the audio prompt. Either soft key advances to the title screen. |
-| 魔塔2(宝莲灯) | `mota2` | <img src="images/魔塔2(宝莲灯).png" width="120" alt="魔塔2(宝莲灯)"> | Audio prompt |
+| 魔塔2(宝莲灯) | `mota2` | <img src="images/魔塔2(宝莲灯).png" width="120" alt="魔塔2(宝莲灯)"> | First floor. Directional input moves the player and redraws the previous map tile. |
 | 南帝北丐双龙会 | `ndbgslh` | <img src="images/南帝北丐双龙会.png" width="120" alt="南帝北丐双龙会"> | Title. Title art and Start Game load from the sibling indexed pack. |
 | 热舞旋风 | `dance` | <img src="images/热舞旋风.png" width="120" alt="热舞旋风"> | **Menu.** The title and main menu render on startup. The left soft key opens difficulty selection. |
 | 忍者传说 | `huoying` | <img src="images/忍者传说.png" width="120" alt="忍者传说"> | Audio prompt |
@@ -109,7 +109,7 @@ frames 30, 60, 90, 120, 150 and 180, with keys 10, 10, 5, 5, 10 and 5.
 | 塔防之乱舞三国-危城无双续 | `sanguotd2` | <img src="images/塔防之乱舞三国-危城无双续.png" width="120" alt="塔防之乱舞三国-危城无双续"> | Audio prompt |
 | 天使方块 | `AngelCube` | <img src="images/天使方块.png" width="120" alt="天使方块"> | Menu |
 | 愚人大师 | `YRDS2` | <img src="images/愚人大师.png" width="120" alt="愚人大师"> | Trial prompt |
-| CS反恐特警 | `fktj` | <img src="images/CS反恐特警.png" width="120" alt="CS反恐特警"> | Menu |
+| CS反恐特警 | `fktj` | <img src="images/CS反恐特警.png" width="120" alt="CS反恐特警"> | First mission. City scenery renders and the pause menu returns to the mission. |
 
 ## Reaching the play state
 
@@ -289,6 +289,12 @@ download request naming a pack is answered with that pack's own bytes.
 comparison (one 32-bit-per-pixel word per pixel). `--dump-mem
 addr:len:path` (hex) exports a guest memory range, including the
 framebuffer at `540720:25800` (raw RGB565).
+
+Set `SF_GAME_DIR` to the directory containing the title folders and run
+`cargo test --release -p snowfishemu-core --test startup_and_controls -- --ignored`
+to replay the startup, input, and rendering checks reported in
+[issue #11](https://github.com/AloysHF/SnowFishEmu/issues/11) and
+[issue #12](https://github.com/AloysHF/SnowFishEmu/issues/12).
 
 ### Debug environment variables
 

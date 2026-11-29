@@ -113,20 +113,23 @@ executes through the root-table stubs unchanged.
 | `+0x06C` | Write the open file length to the guest output pointer without moving its cursor |
 | `+0x07C` | Log (format string at r0) |
 | `+0x0AC` | SDK clock in milliseconds and UI timer interception |
+| `+0x0B0` | Handset IMEI query (r0 = 16-byte output buffer, r1 = status word pointer). Writes a synthetic 15-digit ASCII IMEI and a NUL, then sets status to 0. |
 | `+0x108` | LZ decompression |
+| `+0x10C` | GDI reset_clip(obj) to the full framebuffer |
 | `+0x12C` | GDI set_clip(obj, x, y, w, h) |
 | `+0x130` | GDI line(obj, x0, y0, x1, y1) with the canvas pen |
-| `+0x134` | GDI blit(obj, bmp, x, y, flags) — bitmap at its own size |
+| `+0x134` | GDI blit(obj, bmp, x, y, anchor) with the full bitmap dimensions |
 | `+0x140` | GDI rectangle outline(obj, x, y, w, h) with the canvas pen |
+| `+0x148` | GDI glyph(obj, UTF-16 code unit, x, y, anchor) with the canvas pen |
 | `+0x14C` | GDI text run(obj, u16 string, first, count, x, y, flags) |
 | `+0x154` | GDI text(obj, u16 string, x, y, font), using the canvas RGB888 pen |
 | `+0x15C` | GDI fill(obj, x, y, w, h) with the canvas pen |
 | `+0x180` | GDI set-color(obj, rgb888) |
 | `+0x184` | GDI clear / pen color |
-| `+0x194` | GDI bitmap register |
+| `+0x194` | GDI blit_transformed(obj, bmp, x, y, anchor, transform) with the full bitmap dimensions |
 | `+0x198` | GDI draw(obj, bmp, sx, sy, w, h, transform, dx, dy, anchor). Anchor bits 1 and 2 center horizontally and vertically, and bits 8 and 32 align to the right and bottom edges. |
 | `+0x4C` | Carrier-billing capability query (1 = phone can bill) |
-| `+0x4E8` | Advance the platform PRNG and return a 15-bit nonnegative integer |
+| `+0x4E8` | Advance the platform PRNG and return a 16-bit nonnegative integer |
 | `+0x4EC` | Seed the platform PRNG with a 32-bit value in r0 |
 | `+0x500` | Timer start (id, callback, context) |
 | `+0x524` | Service lookup (see below) |
@@ -156,9 +159,10 @@ before it was served.
 
 `+0x12C` sets the destination clip for subsequent drawing. The rectangle
 uses a top-left origin and dimensions, intersected with the framebuffer.
-Set it to `(0, 0, 240, 320)` to restore the full screen. A guest can draw an
-individual tile by clipping to its destination and offsetting the atlas
-so the selected tile lines up with the clip.
+Call `+0x10C` or set the rectangle to `(0, 0, 240, 320)` to restore the
+full screen. A guest can draw an individual tile by clipping to its
+destination and offsetting the atlas so the selected tile lines up with the
+clip.
 
 `+0x4C` is the purchase service's first question: *can this handset bill
 over the carrier channel?* The SDK asks once at boot and every title
@@ -299,15 +303,20 @@ Two platform facilities close that loop:
   default. The request release slot (`+0x56C`) leaves the package image intact.
 - The **app-activate pump** posts selector 3 (`EVT_APP_RESUME`) every
   frame for SDK builds that use it to drive repaints and refresh state.
-  The supported 新鬼吹灯 build uses selector 3 at boot, then advances
-  from its timer callbacks. `SF_NO_APP_PUMP=1`, `--no-app-pump` and
+  Builds with recognized stateful resume handlers use selector 3 at boot
+  and advance from their timer callbacks. `SF_NO_APP_PUMP=1`, `--no-app-pump` and
   `set_app_pump(false)` disable repeated resume events for diagnostics.
 
-`+0x134` and `+0x198` consume the same bitmap descriptor. `+0x198` takes
-the source origin `(sx, sy)` in r2/r3 and the crop dimensions `(w, h)`
-on the stack. Its transform values 1, 2 and 3 mirror the selected region
-horizontally, vertically and along both axes, respectively. `+0x134`
-uses the entire source bitmap. Both calls honor the destination clip.
+`+0x134`, `+0x194`, and `+0x198` consume the same bitmap descriptor.
+`+0x198` takes the source origin `(sx, sy)` in r2/r3 and the crop
+dimensions `(w, h)` on the stack. The whole-bitmap forms use the source
+bitmap's dimensions.
+
+In `+0x194` and `+0x198`, transform bits 1 and 2 reflect the selected
+region horizontally and vertically. Bit 4 rotates it a quarter turn
+clockwise after reflection and exchanges its drawn width and height.
+All three calls apply the destination anchor to the drawn dimensions
+before clipping.
 
 For the UI timer interception, a word-aligned callback must be within the
 file-backed image segment. Other `+0x0AC` calls read the emulated

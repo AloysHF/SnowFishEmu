@@ -4,6 +4,100 @@ use crate::consts::CODE_BASE;
 use crate::mem::{GuestMem, MemError};
 use crate::sfa::SfaImage;
 
+/// Recognizes resume handlers that reenter a screen or restart its animation.
+/// Branch offsets vary with link layout.
+pub(crate) fn has_stateful_resume(image: &SfaImage) -> bool {
+    const HANDLERS: &[&[u32]] = &[
+        &[
+            0xe92d_4010,
+            0xe1a0_4000,
+            0xeb00_0000,
+            0xe1a0_3004,
+            0xe3a0_0001,
+            0xe3a0_1064,
+            0xe3a0_2000,
+            0xe8bd_4010,
+            0xea00_0000,
+        ],
+        &[
+            0xe59f_302c,
+            0xe593_3000,
+            0xe353_0008,
+            0xe92d_4010,
+            0xe1a0_4000,
+            0x0b00_0000,
+            0xeb00_0000,
+            0xe1a0_3004,
+            0xe3a0_0001,
+            0xe3a0_1032,
+            0xe3a0_2000,
+            0xe8bd_4010,
+            0xea00_0000,
+        ],
+        &[
+            0xe52d_e004,
+            0xe3a0_0064,
+            0xeb00_0000,
+            0xe59f_3010,
+            0xe593_3014,
+            0xe353_0000,
+            0x049d_f004,
+            0xe49d_e004,
+            0xea00_0000,
+        ],
+        &[
+            0xe286_2e4b,
+            0xe282_2004,
+            0xe1d2_30d0,
+            0xe3a0_5000,
+            0xe353_0012,
+            0xe586_5c20,
+            0x1a00_0005,
+            0xe286_4004,
+            0xe1a0_0004,
+            0xe5c6_5c35,
+        ],
+    ];
+    HANDLERS
+        .iter()
+        .any(|handler| has_arm_sequence(image, handler))
+}
+
+/// Identifies a resume handler that opens the pause menu during active play.
+pub(crate) fn resume_pauses_play(image: &SfaImage) -> bool {
+    const HANDLER: &[u32] = &[
+        0xe592_3004,
+        0xe353_0010,
+        0xe92d_4010,
+        0xe1a0_4000,
+        0x1a00_0003,
+        0xe592_3008,
+        0xe353_0014,
+        0x0283_3002,
+        0x0582_3008,
+        0xeb00_0000,
+    ];
+    has_arm_sequence(image, HANDLER)
+}
+
+fn has_arm_sequence(image: &SfaImage, sequence: &[u32]) -> bool {
+    let code = &image.code[..image.header.code_size as usize];
+    code.windows(sequence.len() * 4).step_by(4).any(|window| {
+        window
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(sequence)
+            .all(|(bytes, &expected)| {
+                let opcode = u32::from_le_bytes(*bytes);
+                match expected {
+                    0xea00_0000 | 0xeb00_0000 | 0x0b00_0000 => opcode & 0xff00_0000 == expected,
+                    _ => opcode == expected,
+                }
+            })
+    })
+}
+
 /// Finds the SDK's font-string-width entry. The SDK returns before calling
 /// the platform width slot when the font handle is null.
 pub(crate) fn default_font_width_entry(image: &SfaImage) -> Option<u32> {
@@ -255,6 +349,31 @@ mod tests {
     use super::*;
     use crate::consts::HEAP_BASE;
     use crate::sfa::{HEADER_LEN_SFA, MAGIC_SFA};
+
+    #[test]
+    fn recognizes_stateful_resume_with_relinked_branches() {
+        let resume = [
+            0xe92d_4010u32,
+            0xe1a0_4000,
+            0xeb00_0123,
+            0xe1a0_3004,
+            0xe3a0_0001,
+            0xe3a0_1064,
+            0xe3a0_2000,
+            0xe8bd_4010,
+            0xeaff_ffdc,
+        ];
+        let mut app = Vec::new();
+        for word in [MAGIC_SFA, 1, 0, 0, HEADER_LEN_SFA, 36, 0, 0] {
+            app.extend_from_slice(&word.to_le_bytes());
+        }
+        app.extend(resume.into_iter().flat_map(u32::to_le_bytes));
+        let mut image = SfaImage::parse(&app).unwrap();
+        assert!(has_stateful_resume(&image));
+
+        image.code[16..20].copy_from_slice(&0xe3a0_0002u32.to_le_bytes());
+        assert!(!has_stateful_resume(&image));
+    }
 
     #[test]
     fn legacy_check_uses_the_relocated_state_and_registered_callback() {
