@@ -53,11 +53,15 @@
     .play-subtitle { color: var(--muted); margin: 8px 0 22px; max-width: 68ch; }
     .play-subtitle code { color: var(--aqua-deep); font-size: 0.95em; background: var(--aqua-soft); padding: 1px 5px; border-radius: 5px; }
 
-    /* Portrait stage: 240x320 content presented on a phone-bezel panel */
+    /* Play stage: full-width 4:3 panel, identical to the landscape sibling
+       sites (CoolbarEmu/Native32Emu). Portrait 240x320 titles pillarbox
+       inside it and EmulatorJS renders its compact bottom menu bar; phones
+       switch back to a portrait stage below (better use of a phone screen
+       for this portrait-only platform). */
     .play-stage {
       position: relative;
-      width: min(100%, 520px);
-      aspect-ratio: 3 / 4;
+      width: 100%;
+      aspect-ratio: 4 / 3;
       margin: 0 auto;
       background: linear-gradient(180deg, #fdfeff, #e9f2f9);
       border: 1px solid var(--panel-border-strong);
@@ -148,7 +152,7 @@
       .play-header-links { gap: 12px; }
       .play-header-links .optional { display: none; }
       .play-main { padding: 0 16px 40px; }
-      .play-stage { border-radius: 18px; }
+      .play-stage { border-radius: 18px; aspect-ratio: 3 / 4; }
       .play-stage.is-picking { aspect-ratio: auto; min-height: 420px; }
       .play-stage.is-picking #play-picker { position: static; }
       .play-overlay {
@@ -228,10 +232,10 @@
       var translations = {
         zh: {
           'meta-title': '在线试玩雪鲤鱼应用 — SnowFishEmu',
-          'meta-desc': '在浏览器中加载雪鲤鱼（SnowFish/SFA）.app 应用即可直接运行，无需安装。由 EmulatorJS 与 SnowFishEmu WebAssembly 核心驱动。',
+          'meta-desc': '在浏览器中加载雪鲤鱼（SnowFish/SFA）自包含游戏 ZIP 包即可直接运行，无需安装。由 EmulatorJS 与 SnowFishEmu WebAssembly 核心驱动。',
           'nav-back': '返回首页',
           'title': '在线试玩 <span>雪鲤鱼</span> 应用',
-          'subtitle': '选择本机上的 <code>.app</code> 应用。由 <strong>EmulatorJS</strong> 与 SnowFishEmu WebAssembly 核心在浏览器中直接运行，无需安装。',
+          'subtitle': '选择本机上的自包含游戏 <code>ZIP</code> 包。由 <strong>EmulatorJS</strong> 与 SnowFishEmu WebAssembly 核心在浏览器中直接运行，无需安装。',
           'status-title': '正在加载核心…',
           'status-desc': '首次启动需要下载 WebAssembly 核心，请稍候。',
           'picker-title': '选择游戏 ZIP 包',
