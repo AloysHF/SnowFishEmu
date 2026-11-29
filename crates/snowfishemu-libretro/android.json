@@ -9,7 +9,7 @@
   },
   "short_name": "SnowFish",
   "manufacturer": "Shanghai SnowFish",
-  "supported_extensions": ["app"],
+  "supported_extensions": ["app", "zip"],
   "save_state_format": 2,
   "firmware": [],
   "input": {
