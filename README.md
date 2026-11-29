@@ -34,9 +34,9 @@ identifiers. Save states use the `SFEMSTAT` signature.
   logging, guest file I/O over the package container, a synthetic handset
   IMEI, and the LZ stream decompressor (bit-exact with the platform's decoder)
 - **GDI display bridge** — RGB565 framebuffer (240x320) with region
-  fills, single-pixel lines, destination clipping, palette/RGB bitmap blits
-  with destination anchoring, source cropping, mirroring and color-key
-  transparency. CJK text uses an embedded 16-pixel bitmap font. The
+  fills, single-pixel lines, destination clipping with full-screen reset,
+  and palette/RGB bitmap blits with destination anchoring, source cropping,
+  mirroring and color-key transparency. CJK text uses an embedded 16-pixel bitmap font. The
   height, glyph-width, and string-width queries use the same metrics as drawing.
 - **UI timer service** — the repeating arm/callback pair every title
   registers during create, pumped on a millisecond frame clock so the

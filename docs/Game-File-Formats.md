@@ -115,6 +115,7 @@ executes through the root-table stubs unchanged.
 | `+0x0AC` | SDK clock in milliseconds and UI timer interception |
 | `+0x0B0` | Handset IMEI query (r0 = 16-byte output buffer, r1 = status word pointer). Writes a synthetic 15-digit ASCII IMEI and a NUL, then sets status to 0. |
 | `+0x108` | LZ decompression |
+| `+0x10C` | GDI reset_clip(obj) to the full framebuffer |
 | `+0x12C` | GDI set_clip(obj, x, y, w, h) |
 | `+0x130` | GDI line(obj, x0, y0, x1, y1) with the canvas pen |
 | `+0x134` | GDI blit(obj, bmp, x, y, anchor) with the full bitmap dimensions |
@@ -157,9 +158,10 @@ before it was served.
 
 `+0x12C` sets the destination clip for subsequent drawing. The rectangle
 uses a top-left origin and dimensions, intersected with the framebuffer.
-Set it to `(0, 0, 240, 320)` to restore the full screen. A guest can draw an
-individual tile by clipping to its destination and offsetting the atlas
-so the selected tile lines up with the clip.
+Call `+0x10C` or set the rectangle to `(0, 0, 240, 320)` to restore the
+full screen. A guest can draw an individual tile by clipping to its
+destination and offsetting the atlas so the selected tile lines up with the
+clip.
 
 `+0x4C` is the purchase service's first question: *can this handset bill
 over the carrier channel?* The SDK asks once at boot and every title

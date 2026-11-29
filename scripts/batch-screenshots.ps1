@@ -108,8 +108,8 @@ $recipes = @{
         Press  = @("60:10", "105:10", "320:10")
     }
     "ldzj_QVGA_SNOWFISHV2" = @{
-        Frames = 110
-        Press  = @("60:10")
+        Frames = 235
+        Press  = @("60:10", "130:10")
     }
     "ddz_QVGA_SNOWFISHV2" = @{
         Frames = 200

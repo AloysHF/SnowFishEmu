@@ -88,7 +88,7 @@ frames 30, 60, 90, 120, 150 and 180, with keys 10, 10, 5, 5, 10 and 5.
 | 经典音乐百宝盒 | `musician` | <img src="images/经典音乐百宝盒.png" width="120" alt="经典音乐百宝盒"> | Title |
 | 绝代双娇 | `jdsj` | <img src="images/绝代双娇.png" width="120" alt="绝代双娇"> | Title. The sibling indexed pack supplies the title art and Start Game button. |
 | 狂刀伏魔录 | `kdfml` | <img src="images/狂刀伏魔录.png" width="120" alt="狂刀伏魔录"> | Audio prompt |
-| 雷电战机 | `ldzj` | <img src="images/雷电战机.png" width="120" alt="雷电战机"> | Title. Start Game enters the level and left input changes the aircraft and its shots. |
+| 雷电战机 | `ldzj` | <img src="images/雷电战机.png" width="120" alt="雷电战机"> | First level. Two left soft-key presses enter the level. The terrain scrolls behind individually clipped sprites, and left input moves the aircraft and its shots. |
 | 灵翼战机2上 | `MagicWingIIEp1` | <img src="images/灵翼战机2上.png" width="120" alt="灵翼战机2上"> | Title |
 | 灵翼战机2下 | `MagicWingIIEp2` | <img src="images/灵翼战机2下.png" width="120" alt="灵翼战机2下"> | Title |
 | 灵翼战机II外传 | `MagicWings2L` | <img src="images/灵翼战机II外传.png" width="120" alt="灵翼战机II外传"> | Title |
@@ -264,8 +264,8 @@ the game completes its legacy service check when the final page closes.
 
 ## Known gaps
 
-- **First-level graphics** in CS反恐特警 and 雷电战机 still show
-  missing scenery or overlapping sprites during the scripted input checks.
+- **First-level graphics** in CS反恐特警 still show missing scenery
+  during the scripted input checks.
 - **`__sfnetinfo__` is still refused**: the SDK reads that retry counter
   before posting; re-deriving its record layout would let the pay
   service skip the network round-trip entirely.

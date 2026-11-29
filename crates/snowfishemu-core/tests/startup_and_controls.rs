@@ -168,7 +168,22 @@ fn thunder_fighter_starts_the_level_and_responds_to_left() {
     };
     let idle = run(false);
     assert!(color_count(&idle) > 120, "level HUD and sprites");
+    for x in [65, 145] {
+        let terrain = (40..180)
+            .flat_map(|y| &idle[y * WIDTH + x..y * WIDTH + x + 40])
+            .filter(|&&pixel| matches!(pixel, 0xff90_8418 | 0xffa8_a430 | 0xffb8_b848))
+            .count();
+        assert!(terrain > 3_000, "first-level terrain at x={x}: {terrain}");
+    }
     let moved = run(true);
-    let changed = idle.iter().zip(moved).filter(|(a, b)| **a != *b).count();
-    assert!(changed > 1_000, "left input changes the player and shots");
+    let shot_color = 0xfff0_f000;
+    let original_shot = 160 * WIDTH + 125;
+    let shifted_shot = 160 * WIDTH + 101;
+    assert_eq!(idle[original_shot], shot_color, "original shot column");
+    assert_ne!(idle[shifted_shot], shot_color);
+    assert_eq!(
+        moved[shifted_shot], shot_color,
+        "shot column after moving left"
+    );
+    assert_ne!(moved[original_shot], shot_color);
 }

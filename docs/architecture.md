@@ -128,7 +128,8 @@ the canvas pen/colour state
 (`+0x180` set-color, `+0x184` clear), text runs in UTF-16 (`+0x154`, the
 `+0x14C` character-range sibling), bitmap register/draw with palette and
 color-key semantics (`+0x194`/`+0x198`/`+0x134`), canvas clipping
-(`+0x12C`), and flush (`+0x010`). Text rasterizes from an embedded Unicode
+(`+0x12C` to set the clip, `+0x10C` to restore the full screen), and flush
+(`+0x010`). Text rasterizes from an embedded Unicode
 bitmap font (`unifont`), so the core does not depend on host fonts. The font
 height query (`+0x014`) returns the 16-pixel height of the embedded font,
 including for the default font. The glyph-width query (`+0x018`) uses

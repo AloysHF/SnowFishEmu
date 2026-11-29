@@ -799,8 +799,8 @@ impl SnowFishMachine {
         match w.slot {
             0x014 | 0x018 | 0x01C | 0x48 | 0x4C | 0x7C | 0x58 | 0x5C | 0x60 | 0x64 | 0x68
             | 0x6C | 0x108 | 0x4E8 | 0x4EC | 0x524 | 0xAC | 0xB0 | 0xE4 => Some(w.ret),
-            0x12C | 0x130 | 0x134 | 0x140 | 0x14C | 0x154 | 0x158 | 0x180 | 0x198 | 0x194
-            | 0x184 | 0x15C | 0x010 => Some(w.ret),
+            0x10C | 0x12C | 0x130 | 0x134 | 0x140 | 0x14C | 0x154 | 0x158 | 0x180 | 0x198
+            | 0x194 | 0x184 | 0x15C | 0x010 => Some(w.ret),
             // The guest's music engine hands tunes to the platform through
             // +0x38; the remaining generic slots keep the return-0 stubs.
             0x038 => Some(w.ret),
@@ -1389,8 +1389,8 @@ impl SnowFishMachine {
                 );
                 Some(0)
             }
-            0x12C | 0x130 | 0x134 | 0x140 | 0x14C | 0x154 | 0x158 | 0x180 | 0x198 | 0x194
-            | 0x184 | 0x15C | 0x010 => {
+            0x10C | 0x12C | 0x130 | 0x134 | 0x140 | 0x14C | 0x154 | 0x158 | 0x180 | 0x198
+            | 0x194 | 0x184 | 0x15C | 0x010 => {
                 // GDI drawing slots leave r0 untouched.
                 self.exec_gdi(slot, ret)?;
                 None
@@ -1475,6 +1475,16 @@ impl SnowFishMachine {
         let sp = self.cpu.reg_get(armv4t_emu::reg::SP);
         let r = |i: u8| self.cpu.reg_get(i);
         match slot {
+            0x10C => {
+                Gdi::set_clip(
+                    &mut self.mem,
+                    0,
+                    0,
+                    plat::FB_WIDTH as i32,
+                    plat::FB_HEIGHT as i32,
+                )?;
+                self.gdi.reset_text_cursor();
+            }
             0x12C => {
                 // set_clip(obj, x, y, w, h) limits subsequent drawing.
                 let adj = self.sp_adjust(ret);
@@ -3008,11 +3018,7 @@ mod tests {
         m.exec_gdi(0x134, 0).unwrap();
         assert_eq!(&m.frame_pixels()[first..first + 3], &[WHITE, RED, WHITE]);
 
-        m.cpu.reg_set(1, 0);
-        m.cpu.reg_set(2, 0);
-        m.cpu.reg_set(3, 240);
-        m.mem.write_u32(sp + 4, 320).unwrap();
-        m.exec_gdi(0x12C, 0).unwrap();
+        m.exec_slot(0x10C, CODE_BASE).unwrap();
         m.cpu.reg_set(1, desc);
         m.cpu.reg_set(2, 10);
         m.cpu.reg_set(3, 20);
