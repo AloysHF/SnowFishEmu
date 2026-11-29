@@ -184,19 +184,21 @@ data/
 <script>
   EJS_player = "#game";
   EJS_core = "snowfishemu";
-  EJS_gameUrl = "games/your-game.app";
+  EJS_gameUrl = "games/your-game.zip";
   EJS_pathtodata = "data/";
 </script>
 <script src="data/loader.js"></script>
 ```
 
-Applications are bare `.app` files. The tested titles carry their resources
-embedded in the package; a title that opens an optional sibling resource file
-(a `*Res*.app` beside the package) needs those files zipped into an
-`EJS_biosUrl` archive: EmulatorJS extracts the archive next to the content
-file, which is where the core looks for sidecars in the browser. Keep the
-companion files at the archive root. Guest writes stay in memory and are lost
-when the page is reloaded.
+Content is a self-contained `.zip` game package: the `.app` application and
+its companion resource containers (a `*Res*`/`*.pak` file beside the package)
+stay in the same directory inside the archive. EmulatorJS extracts the
+archive in the browser and hands the core the first entry matching
+`core.json`'s extension list; the core resolves the bootable application on
+its own, so a user-made archive whose resource container comes first still
+boots the game. `scripts/package-games.py` in the repository writes one
+package per title. Guest writes stay in memory and are lost when the page is
+reloaded.
 EOF
 
 ZIP="$OUT_DIR/../snowfishemu-emulatorjs.zip"

@@ -36,10 +36,13 @@ frontend can display the core metadata and supported features.
 
 1. Open RetroArch and select **Load Core > SnowFish (SnowFishEmu)**.
 2. Select **Load Content**.
-3. Choose a `.app` file.
+3. Choose a `.app` file or a self-contained `.zip` game package.
 
-An optional sibling resource file is served the same way as in the
-standalone frontend, resolved from the content path (see
+A `.zip` package is extracted by the core itself: the application inside
+boots, and its companion resource containers (a `*Res*`/`*.pak` file in the
+same archive directory) are served from the extracted tree. A bare `.app`
+serves an optional sibling resource file the same way as in the standalone
+frontend, resolved from the content path (see
 [Standalone Emulator](Standalone-Emulator.md#resource-files)).
 
 ## Supported Features
@@ -50,7 +53,8 @@ standalone frontend, resolved from the content path (see
 - RetroPad input handling with a number layer (see below)
 - Keyboard input through `RETRO_DEVICE_KEYBOARD`, mirroring the standalone
   key map one-to-one (enable RetroArch's Game Focus so keys reach the core)
-- `.app` content loading with header validation and code relocation
+- `.app` and self-contained `.zip` content loading with header validation
+  and code relocation
 - Save states require matching content. Version 2 of `SFEMSTAT` restores
   the active MIDI tune and sample position. Version 1 states restore with
   music initially silent. Reset restores the music state from fresh boot.

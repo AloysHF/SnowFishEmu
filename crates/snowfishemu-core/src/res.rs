@@ -11,6 +11,15 @@
 //! reads the files it names, keeping host filesystem details out of the
 //! core.
 
+/// Returns true when a file name matches the fuzzy companion-container
+/// rule: it mentions `.pak` or `res` (case-insensitive ASCII). Shared by the
+/// sibling-resource scan and the ZIP entry-point resolution so every
+/// frontend classifies a companion container the same way.
+pub fn is_resource_container_name(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.contains(".pak") || lower.contains("res")
+}
+
 /// Returns the sibling names to serve as resource containers, sorted.
 ///
 /// `content_stem` is the content file's stem (without extension); the
@@ -34,11 +43,7 @@ pub fn sibling_res_candidates(
     }
     let mut matches: Vec<String> = names
         .into_iter()
-        .filter(|name| {
-            name != content_name
-                && (name.to_ascii_lowercase().contains(".pak")
-                    || name.to_ascii_lowercase().contains("res"))
-        })
+        .filter(|name| name != content_name && is_resource_container_name(name))
         .collect();
     matches.sort();
     matches

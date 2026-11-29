@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="在浏览器中加载雪鲤鱼（SnowFish/SFA）.app 应用即可直接运行，无需安装。由 EmulatorJS 与 SnowFishEmu WebAssembly 核心驱动。">
+  <meta name="description" content="在浏览器中加载雪鲤鱼（SnowFish/SFA）自包含游戏 ZIP 包即可直接运行，无需安装。由 EmulatorJS 与 SnowFishEmu WebAssembly 核心驱动。">
   <meta name="theme-color" content="#f2f8fc">
   <title>在线试玩雪鲤鱼应用 — SnowFishEmu</title>
   <link rel="icon" type="image/png" href="res/logo.png">
@@ -182,7 +182,7 @@
 
   <main class="play-main">
     <h1 class="play-title" data-i18n="title">在线试玩 <span>雪鲤鱼</span> 应用</h1>
-    <p class="play-subtitle" data-i18n="subtitle">选择本机上的 <code>.app</code> 应用。由 <strong>EmulatorJS</strong> 与 SnowFishEmu WebAssembly 核心在浏览器中直接运行，无需安装。</p>
+    <p class="play-subtitle" data-i18n="subtitle">选择本机上的自包含游戏 <code>ZIP</code> 包。由 <strong>EmulatorJS</strong> 与 SnowFishEmu WebAssembly 核心在浏览器中直接运行，无需安装。</p>
 
     <div class="play-stage is-picking">
       <div id="game"></div>
@@ -193,14 +193,14 @@
       </div>
 
       <div id="play-picker" class="play-overlay">
-        <h2 data-i18n="picker-title">选择应用文件</h2>
-        <p data-i18n="picker-desc">请选择 <code>.app</code> 应用文件，选择后会自动加载核心。</p>
+        <h2 data-i18n="picker-title">选择游戏 ZIP 包</h2>
+        <p data-i18n="picker-desc">请选择自包含的游戏 <code>ZIP</code> 包（<code>.app</code> 主程序与 <code>*Res*</code> 资源包放同一目录、保留目录结构），选择后会自动加载核心。</p>
         <label class="button primary">
-          <span data-i18n="pick-game">选择应用文件</span>
-          <input id="game-file" type="file" accept=".app,application/octet-stream" hidden>
+          <span data-i18n="pick-game">选择游戏 ZIP 包</span>
+          <input id="game-file" type="file" accept=".zip,application/zip" hidden>
         </label>
         <p id="play-picker-error" class="play-picker-error" hidden></p>
-        <p class="play-picker-hint" data-i18n="picker-hint">也可以把文件拖进窗口。文件只在浏览器本地处理，不会被上传。支持范围见 <a href="https://github.com/AloysHF/SnowFishEmu/blob/master/docs/Game-Compatibility.md" target="_blank" rel="noopener">兼容性记录</a>。</p>
+        <p class="play-picker-hint" data-i18n="picker-hint">也可以把 ZIP 包拖进窗口。文件只在浏览器本地处理，不会被上传。支持范围见 <a href="https://github.com/AloysHF/SnowFishEmu/blob/master/docs/Game-Compatibility.md" target="_blank" rel="noopener">兼容性记录</a>。</p>
       </div>
 
       <div id="play-error" class="play-overlay" hidden>
@@ -234,10 +234,10 @@
           'subtitle': '选择本机上的 <code>.app</code> 应用。由 <strong>EmulatorJS</strong> 与 SnowFishEmu WebAssembly 核心在浏览器中直接运行，无需安装。',
           'status-title': '正在加载核心…',
           'status-desc': '首次启动需要下载 WebAssembly 核心，请稍候。',
-          'picker-title': '选择应用文件',
-          'picker-desc': '请选择 <code>.app</code> 应用文件，选择后会自动加载核心。',
-          'pick-game': '选择应用文件',
-          'picker-hint': '也可以把文件拖进窗口。文件只在浏览器本地处理，不会被上传。支持范围见 <a href="https://github.com/AloysHF/SnowFishEmu/blob/master/docs/Game-Compatibility.md" target="_blank" rel="noopener">兼容性记录</a>。',
+          'picker-title': '选择游戏 ZIP 包',
+          'picker-desc': '请选择自包含的游戏 <code>ZIP</code> 包（<code>.app</code> 主程序与 <code>*Res*</code> 资源包放同一目录、保留目录结构），选择后会自动加载核心。',
+          'pick-game': '选择游戏 ZIP 包',
+          'picker-hint': '也可以把 ZIP 包拖进窗口。文件只在浏览器本地处理，不会被上传。支持范围见 <a href="https://github.com/AloysHF/SnowFishEmu/blob/master/docs/Game-Compatibility.md" target="_blank" rel="noopener">兼容性记录</a>。',
           'error-title': '无法启动在线模拟器',
           'error-text': 'EmulatorJS 运行时未部署（缺少 <code>data/loader.js</code>）。请通过 Pages 部署流程生成 <code>site/data</code>，或直接使用独立版模拟器。',
           'ctrl-move': '<kbd>方向键</kbd> 移动',
@@ -245,22 +245,22 @@
           'ctrl-soft': '<kbd>Q</kbd> / <kbd>E</kbd> 左右软键',
           'ctrl-digits': '数字层：按住 <kbd>V</kbd>（Select）+ 功能键（详见控制设置）',
           'ctrl-gamepad': '支持手柄与手机触屏',
-          'reset': '换一个应用',
+          'reset': '换一个游戏',
           'note': '在线试玩使用 <a href="https://emulatorjs.org" target="_blank" rel="noopener">EmulatorJS</a>。游戏数据不随本站分发，请使用自己合法持有的文件。想离线游玩？从 <a href="https://github.com/AloysHF/SnowFishEmu/releases" target="_blank" rel="noopener">Releases</a> 下载独立模拟器或 RetroArch 核心。',
-          'invalid-game': '仅支持 .app 应用文件。'
+          'invalid-game': '仅支持自包含的游戏 ZIP 包（.zip）。'
         },
         en: {
           'meta-title': 'Play SnowFish Applications Online — SnowFishEmu',
-          'meta-desc': 'Load a SnowFish (SFA) .app application in your browser, no install required. Powered by EmulatorJS and the SnowFishEmu WebAssembly core.',
+          'meta-desc': 'Load a self-contained SnowFish (SFA) game ZIP in your browser, no install required. Powered by EmulatorJS and the SnowFishEmu WebAssembly core.',
           'nav-back': 'Back to Home',
           'title': 'Play <span>SnowFish</span> Applications Online',
-          'subtitle': 'Pick a <code>.app</code> application. <strong>EmulatorJS</strong> and the SnowFishEmu WebAssembly core run it right in the browser.',
+          'subtitle': 'Pick a self-contained game <code>ZIP</code>. <strong>EmulatorJS</strong> and the SnowFishEmu WebAssembly core run it right in the browser.',
           'status-title': 'Loading core…',
           'status-desc': 'The first launch downloads the WebAssembly core.',
-          'picker-title': 'Choose an application file',
-          'picker-desc': 'Pick a <code>.app</code> application; the core loads as soon as you choose it.',
-          'pick-game': 'Choose Application File',
-          'picker-hint': 'You can also drop files onto the window. Files are processed locally in your browser and never uploaded. See the <a href="https://github.com/AloysHF/SnowFishEmu/blob/master/docs/Game-Compatibility.md" target="_blank" rel="noopener">compatibility records</a> for tested support.',
+          'picker-title': 'Choose a game ZIP',
+          'picker-desc': 'Pick a self-contained game <code>ZIP</code> that keeps the original folder layout (the <code>.app</code> application and its <code>*Res*</code> companion containers in the same directory); the core loads as soon as you choose it.',
+          'pick-game': 'Choose Game ZIP',
+          'picker-hint': 'You can also drop a ZIP onto the window. Files are processed locally in your browser and never uploaded. See the <a href="https://github.com/AloysHF/SnowFishEmu/blob/master/docs/Game-Compatibility.md" target="_blank" rel="noopener">compatibility records</a> for tested support.',
           'error-title': 'Unable to start the online emulator',
           'error-text': 'The EmulatorJS runtime is not deployed (missing <code>data/loader.js</code>). Generate <code>site/data</code> through the Pages workflow, or use the standalone emulator.',
           'ctrl-move': '<kbd>Arrows</kbd> Move',
@@ -268,9 +268,9 @@
           'ctrl-soft': '<kbd>Q</kbd> / <kbd>E</kbd> Soft keys',
           'ctrl-digits': 'Number layer: hold <kbd>V</kbd> (Select) + a function key (see the control settings)',
           'ctrl-gamepad': 'Gamepad and touch controls supported',
-          'reset': 'Play another application',
+          'reset': 'Play another game',
           'note': 'Online play uses <a href="https://emulatorjs.org" target="_blank" rel="noopener">EmulatorJS</a>. Game data is not distributed with this site, so use your own legally obtained files. Prefer playing offline? Download the standalone emulator or the RetroArch core from <a href="https://github.com/AloysHF/SnowFishEmu/releases" target="_blank" rel="noopener">Releases</a>.',
-          'invalid-game': 'Only .app application files are supported.'
+          'invalid-game': 'Only self-contained game ZIP packages (.zip) are supported.'
         }
       };
 
@@ -308,7 +308,7 @@
       }
 
       var RUNTIME_PATH = 'data/';
-      var GAME_EXTENSIONS = /\.app$/i;
+      var GAME_EXTENSIONS = /\.zip$/i;
       var stage = document.querySelector('.play-stage');
       var status = document.getElementById('play-status');
       var picker = document.getElementById('play-picker');
@@ -337,7 +337,9 @@
 
         window.EJS_player = '#game';
         window.EJS_core = 'snowfishemu';
-        // Blob URLs have no file name, so EJS_gameName must keep the extension.
+        // A blob URL has no file name, so EJS_gameName keeps the original
+        // package name. EmulatorJS detects the ZIP by its data signature,
+        // extracts it and boots the application inside.
         window.EJS_gameUrl = URL.createObjectURL(file);
         window.EJS_gameName = file.name;
         window.EJS_pathtodata = RUNTIME_PATH;

@@ -114,6 +114,10 @@ struct Emulator {
     key_state: [bool; 32],
     /// Guest tick credit accumulated from the frontend pacing rate.
     tick_pacer: GuestTickPacer,
+    /// The extracted ZIP tree, kept alive for the session when the content
+    /// is a game package: the container bytes and the sibling resource
+    /// containers were read out of it.
+    _archive_dir: Option<snowfishemu_core::archive_loader::TempDir>,
 }
 
 /// Global emulator instance.
@@ -215,9 +219,12 @@ pub extern "C" fn retro_get_system_info(info: *mut retro_system_info) {
         (*info) = retro_system_info {
             library_name: c"SnowFishEmu".as_ptr(),
             library_version: concat!(env!("CARGO_PKG_VERSION"), "\0").as_ptr() as *const c_char,
-            valid_extensions: c"app".as_ptr(),
+            valid_extensions: c"app|zip".as_ptr(),
             need_fullpath: true,
-            block_extract: false,
+            // A .zip is a complete game package: the core extracts it itself
+            // and boots the application inside, so RetroArch must hand over
+            // the whole archive rather than auto-extracting an inner file.
+            block_extract: true,
         };
     })
 }
@@ -264,6 +271,17 @@ pub extern "C" fn retro_load_game(info: *const retro_game_info) -> bool {
             }
         };
 
+        // EmulatorJS decompresses the selected archive itself and hands the
+        // core the first extracted entry matching core.json's extension
+        // list, not the archive. Our per-title packages keep the application
+        // first, but a user-made archive may list the resource container
+        // first, so prefer the sibling main application then — the same
+        // entry the ZIP loader boots for the archive on desktop.
+        #[cfg(target_os = "emscripten")]
+        let requested = snowfishemu_core::archive_loader::prefer_main_app(PathBuf::from(path));
+        #[cfg(not(target_os = "emscripten"))]
+        let requested = PathBuf::from(path);
+
         let pixel_format = retro_pixel_format::RETRO_PIXEL_FORMAT_XRGB8888;
         if !callbacks::environment(
             RETRO_ENVIRONMENT_SET_PIXEL_FORMAT,
@@ -279,9 +297,15 @@ pub extern "C" fn retro_load_game(info: *const retro_game_info) -> bool {
             &PERFORMANCE_LEVEL as *const _ as *mut c_void,
         );
 
-        match load_machine(Path::new(path)) {
-            Ok((container, res_data, machine)) => {
-                log::info!("Game loaded: {path}");
+        let load_result = snowfishemu_core::archive_loader::resolve_content(&requested)
+            .map_err(anyhow::Error::from)
+            .and_then(|(archive_dir, content)| {
+                load_machine(&content).map(|loaded| (loaded, archive_dir))
+            });
+
+        match load_result {
+            Ok(((container, res_data, machine), archive_dir)) => {
+                log::info!("Game loaded: {}", requested.display());
                 EMULATOR = Some(Emulator {
                     container,
                     res_data,
@@ -289,6 +313,7 @@ pub extern "C" fn retro_load_game(info: *const retro_game_info) -> bool {
                     stopped: false,
                     key_state: [false; 32],
                     tick_pacer: GuestTickPacer::new(),
+                    _archive_dir: archive_dir,
                 });
                 if let Some(emulator) = EMULATOR.as_mut() {
                     apply_core_options();
@@ -297,7 +322,7 @@ pub extern "C" fn retro_load_game(info: *const retro_game_info) -> bool {
                 true
             }
             Err(error) => fail(&format!(
-                "SnowFish: failed to load this game.\n{error:#}\n\nSupported content: a .app application file."
+                "SnowFish: failed to load this game.\n{error:#}\n\nSupported content: a .app application file or a .zip game package."
             )),
         }
     })
@@ -969,7 +994,7 @@ mod tests {
             unsafe { CStr::from_ptr(info.valid_extensions) }
                 .to_str()
                 .unwrap(),
-            "app"
+            "app|zip"
         );
         assert_eq!(
             unsafe { CStr::from_ptr(info.library_version) }
@@ -978,7 +1003,9 @@ mod tests {
             env!("CARGO_PKG_VERSION")
         );
         assert!(info.need_fullpath);
-        assert!(!info.block_extract);
+        // The core extracts ZIP game packages itself and boots the
+        // application inside, so the frontend hands over the whole archive.
+        assert!(info.block_extract);
     }
 
     #[test]

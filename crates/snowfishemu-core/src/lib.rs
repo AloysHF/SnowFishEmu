@@ -3,10 +3,12 @@
 //! Platform-independent emulator core for SnowFish (SFA) feature-phone
 //! applications. This crate provides:
 //! - `.app` package loading and relocation processing
+//! - `.zip` game-package extraction and entry-point resolution
 //! - ARM/Thumb guest execution and platform service bridging
 //! - Display, input, file, and timer services
 //! - Framebuffer and runtime state management
 
+pub mod archive_loader;
 pub mod audio;
 pub mod consts;
 pub mod cpu;

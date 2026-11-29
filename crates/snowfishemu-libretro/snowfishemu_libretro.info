@@ -1,7 +1,7 @@
 # Software Information
 display_name = "SnowFish (SnowFishEmu)"
 authors = "Aloys"
-supported_extensions = "app"
+supported_extensions = "app|zip"
 corename = "snowfishemu"
 categories = "Emulator"
 license = "BSD-3-Clause"
@@ -26,7 +26,8 @@ core_options = "true"
 load_subsystem = "false"
 hw_render = "false"
 needs_fullpath = "true"
+block_extract = "true"
 disk_control = "false"
 is_experimental = "false"
 
-description = "SnowFishEmu is an emulator for the SnowFish/SFA application format. This libretro core supports .app content files."
+description = "SnowFishEmu is an emulator for the SnowFish/SFA application format. This libretro core supports .app applications and self-contained .zip game packages."

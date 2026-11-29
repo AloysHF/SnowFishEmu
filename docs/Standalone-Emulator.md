@@ -36,7 +36,7 @@ snowfishemu [OPTIONS] <PATH>
 
 | Option | Value | Default | Description |
 |---|---|---|---|
-| `<PATH>` | path | *required* | Path to the `.app` package. |
+| `<PATH>` | path | *required* | Path to the `.app` package or a self-contained `.zip` game package. |
 | `--no-free-play` | flag | off | Turn the registered-handset purchase answers off for diagnostics (they are on by default; `SF_FREE_PLAY=0` is the environment opt-out). |
 | `--no-offline-http` | flag | off | Turn the local HTTP responder off for diagnostics (it is on by default; `SF_OFFLINE_HTTP=0` is the environment opt-out). |
 | `--scale <SCALE>` | integer ≥ 1 | `2` | Integer window scale factor over the 240x320 surface. |
@@ -55,11 +55,16 @@ environment opt-outs.
 
 ## Loading Applications
 
-The standalone emulator accepts `.app` executables:
+The standalone emulator accepts `.app` executables and self-contained
+`.zip` game packages:
 
 ```bash
 # Load an application directly
 snowfishemu path/to/game.app
+
+# Load a ZIP game package (the application inside boots; the archive also
+# carries its companion resource containers)
+snowfishemu path/to/game.zip
 
 # Open a 4x window (960x1280)
 snowfishemu path/to/game.app --scale 4
@@ -73,9 +78,9 @@ snowfishemu path/to/game.app --no-offline-http
 
 ### Resource files
 
-Titles that ship a companion resource container keep it next to the `.app`,
-and the emulator discovers it automatically — the same rule the libretro
-core follows:
+Titles that ship a companion resource container keep it next to the `.app`
+(or in the same archive directory inside a `.zip` package), and the emulator
+discovers it automatically — the same rule the libretro core follows:
 
 1. **Exact sibling**: `<content-stem>.pak` or `<content-stem>.res` next to
    the content file wins outright.

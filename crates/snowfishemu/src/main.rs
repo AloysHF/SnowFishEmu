@@ -108,9 +108,14 @@ fn main() -> Result<()> {
     };
     env_logger::Builder::new().filter_level(log_level).init();
     let presses = parse_presses(&args.press)?;
+    // A .zip game package is extracted first; the extracted tree serves the
+    // application and its sibling resource containers. The directory handle
+    // stays alive for the whole session.
+    let (_archive_dir, content_path) =
+        snowfishemu_core::archive_loader::resolve_content(&args.path)?;
     let container =
-        std::fs::read(&args.path).with_context(|| format!("read {}", args.path.display()))?;
-    let res = discover_res_containers(&args.path)?;
+        std::fs::read(&content_path).with_context(|| format!("read {}", content_path.display()))?;
+    let res = discover_res_containers(&content_path)?;
     let mut machine = SnowFishMachine::load(container, &res)?;
     // Both provisioning switches are on by default (the core installs the
     // registered-handset answers and the HTTP responder at load);

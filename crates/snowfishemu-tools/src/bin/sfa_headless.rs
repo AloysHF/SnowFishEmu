@@ -15,7 +15,7 @@ const DEFAULT_INSTRUCTION_LIMIT: u64 = 200_000_000;
 
 #[derive(Parser)]
 struct Args {
-    /// Path to a `.app` package.
+    /// Path to a `.app` package or a self-contained `.zip` game package.
     path: PathBuf,
     /// Maximum guest instructions per callback.
     #[arg(long, default_value_t = DEFAULT_INSTRUCTION_LIMIT)]
@@ -67,9 +67,14 @@ struct Args {
 fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
     let args = Args::parse();
+    // A .zip game package is extracted first; the extracted tree serves the
+    // application and its sibling resource containers. The directory handle
+    // stays alive for the whole session.
+    let (_archive_dir, content_path) =
+        snowfishemu_core::archive_loader::resolve_content(&args.path)?;
     let container =
-        std::fs::read(&args.path).with_context(|| format!("read {}", args.path.display()))?;
-    let res = discover_res_containers(&args.path)?;
+        std::fs::read(&content_path).with_context(|| format!("read {}", content_path.display()))?;
+    let res = discover_res_containers(&content_path)?;
     let mut m = SnowFishMachine::load(container, &res)?;
     // Both provisioning switches are on by default; `--no-free-play` /
     // `--no-offline-http` turn one off for diagnostics.

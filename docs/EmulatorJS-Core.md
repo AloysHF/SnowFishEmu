@@ -7,9 +7,9 @@ linked against the `EmulatorJS/RetroArch` fork, and packaged as the
 `<core>-wasm.data` bundles that an EmulatorJS page loads at runtime.
 
 The project site ships a ready-to-use player at
-<https://AloysHF.github.io/SnowFishEmu/play.html>: visitors pick a `.app`
-application from their own machine and it runs from a blob URL, so nothing is
-uploaded and the site does not host any game data.
+<https://AloysHF.github.io/SnowFishEmu/play.html>: visitors pick a
+self-contained game ZIP from their own machine and it runs from a blob URL,
+so nothing is uploaded and the site does not host any game data.
 
 ## What you get
 
@@ -73,39 +73,49 @@ release (≥ 4.2.3) and keep this `cores/` directory.
 <script>
   EJS_player = "#game";
   EJS_core = "snowfishemu";
-  EJS_gameUrl = URL.createObjectURL(gameFile);
-  EJS_gameName = gameFile.name;
+  EJS_gameUrl = URL.createObjectURL(gameZip);
+  EJS_gameName = gameZip.name;
   EJS_pathtodata = "data/";
   EJS_startOnLoaded = false;
 </script>
 <script src="data/loader.js"></script>
 ```
 
-`site/play.html` in this repository is a complete example that loads a single
-`.app` file.
+`site/play.html` in this repository is a complete example that loads a
+self-contained game ZIP.
 
-When the application comes from a blob URL, EmulatorJS writes it into the wasm
-filesystem under `EJS_gameName`. Set that to the original file name, extension
-included (for example `game.app`), so the frontend keeps a recognizable
-content path for the core.
+The player only accepts **self-contained `.zip` game packages**. EmulatorJS
+detects the archive by its data signature, extracts it into the wasm
+filesystem with the directory structure preserved, and hands the core the
+first extracted entry whose extension is listed in `core.json` (`app`) — not
+the archive. The core re-derives the bootable application on its own, so the
+package keeps working no matter how the archive was assembled:
 
-### Content and companion files
-
-The built-in player loads a bare `.app` application. The tested titles carry
-their resources embedded in the package; a title that opens an optional
-sibling resource file (a `*Res*.app` beside the package) needs those files
-shipped as a separate ZIP in `EJS_biosUrl`:
-
-```html
-EJS_biosUrl = URL.createObjectURL(companionZip);
+```
+cjns_QVGA_SNOWFISHV2.app
+cjnsRes_QVGA_SNOWFISH.app
 ```
 
-EmulatorJS extracts the archive next to the content file in the wasm
-filesystem, and the core indexes that directory read-only as the guest device
-filesystem — the same sibling-resource lookup the desktop and RetroArch
-frontends perform on the content path. Keep the companion files at the
-archive root. Guest writes stay in memory and are lost when the page is
-reloaded.
+The application and its companion resource containers (a `*Res*`/`*.pak` file
+beside the package) stay in the same directory inside the archive, exactly as
+they sit beside a bare package on disk. The core extracts a ZIP itself on
+desktop and RetroArch, and applies the same deterministic entry-point rule
+everywhere: a lone `.app` boots, otherwise the resource containers are
+excluded and the single remaining application boots; an ambiguous archive is
+refused rather than guessed. When EmulatorJS hands a resource container first
+(user-made archive order), the core switches to the sibling application —
+always boot what `scripts/package-games.py` would pick for the same archive
+on desktop.
+
+`scripts/package-games.py` writes one package per title from the game tree:
+
+```bash
+python scripts/package-games.py            # tmp/snowfish_game -> dist/
+python scripts/package-games.py --only "超级女生梦工场" --dry-run
+```
+
+`EJS_gameName` keeps the original package name for display and save naming.
+Guest writes stay in memory and are lost when the page is reloaded.
 
 ## Rendering
 

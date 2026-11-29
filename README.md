@@ -238,10 +238,12 @@ shows the screenshots from the compatibility guide in a horizontal strip.
 Swipe or use the arrows to browse them.
 
 The project site hosts a browser player at
-<https://AloysHF.github.io/SnowFishEmu/play.html>: pick a local `.app`
-application (or drop it onto the page) and the WebAssembly core runs it via
-[EmulatorJS](https://emulatorjs.org). Files are processed entirely in the
-browser and never uploaded.
+<https://AloysHF.github.io/SnowFishEmu/play.html>: pick a local
+self-contained game ZIP (or drop it onto the page) and the WebAssembly core
+runs it via [EmulatorJS](https://emulatorjs.org). Titles that ship companion
+resource containers keep them in the same directory inside the ZIP;
+`scripts/package-games.py` writes one package per title from the game tree.
+Files are processed entirely in the browser and never uploaded.
 
 The core bundle (`snowfishemu-emulatorjs.zip`) is published on every nightly
 and release. To embed the core in your own site, see
@@ -256,7 +258,8 @@ The core is produced at `target/release/snowfishemu.dll`
 (`libsnowfishemu.so` on Linux, `libsnowfishemu.dylib` on macOS). Rename it
 to `snowfishemu_libretro.<ext>` before placing it in the RetroArch `cores`
 directory, put the info file (`snowfishemu_libretro.info`) in the `info`
-directory, then load a `.app` as content.
+directory, then load a `.app` or a self-contained `.zip` game package as
+content.
 
 - Video: 240x320 XRGB8888. The core reports a 60 Hz pacing rate; each
   presented frame advances the guest's millisecond UI clock by 33 ms.
