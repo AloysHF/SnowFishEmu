@@ -118,6 +118,11 @@ struct Emulator {
     /// is a game package: the container bytes and the sibling resource
     /// containers were read out of it.
     _archive_dir: Option<snowfishemu_core::archive_loader::TempDir>,
+    /// Reusable XRGB8888 presentation buffer. The same allocation backs
+    /// every `video_refresh` call: RetroArch's menu path can read the
+    /// frame after `retro_run` returns, so a per-run temporary would
+    /// expose freed heap to the frontend.
+    last_frame: Vec<u32>,
 }
 
 /// Global emulator instance.
@@ -314,6 +319,7 @@ pub extern "C" fn retro_load_game(info: *const retro_game_info) -> bool {
                     key_state: [false; 32],
                     tick_pacer: GuestTickPacer::new(),
                     _archive_dir: archive_dir,
+                    last_frame: Vec::new(),
                 });
                 if let Some(emulator) = EMULATOR.as_mut() {
                     apply_core_options();
@@ -450,7 +456,11 @@ pub extern "C" fn retro_run() {
 
         // Present the last valid guest framebuffer even after a stop. The
         // surface is a fixed 240x320 RGB565 window converted to XRGB8888.
-        let pixels: Vec<u32> = emulator.machine.frame_pixels();
+        // The buffer is reused across runs so the pointer handed to the
+        // frontend stays valid after this call returns.
+        emulator.last_frame.clear();
+        emulator.last_frame.extend(emulator.machine.frame_pixels());
+        let pixels = &emulator.last_frame;
         callbacks::video_refresh(
             pixels.as_ptr() as *const c_void,
             DISPLAY_WIDTH,
@@ -938,6 +948,9 @@ mod tests {
     /// Serializes the real-content tests: the libretro core is a process-wide
     /// singleton, so concurrent content loads would clobber each other.
     static CONTENT_LOCK: Mutex<()> = Mutex::new(());
+    /// Raw pointer most recently handed to the test video callback, for the
+    /// frame-buffer stability assertions.
+    static LAST_VIDEO_PTR: Mutex<Option<usize>> = Mutex::new(None);
 
     unsafe extern "C" fn test_environment(cmd: u32, _data: *mut c_void) -> bool {
         matches!(
@@ -965,6 +978,7 @@ mod tests {
             std::slice::from_raw_parts(data as *const u8, len).to_vec()
         };
         *LAST_VIDEO.lock().unwrap() = Some((width, height, pitch, bytes));
+        *LAST_VIDEO_PTR.lock().unwrap() = Some(data as usize);
     }
 
     unsafe extern "C" fn test_input_poll() {}
@@ -1554,5 +1568,84 @@ mod tests {
 
         retro_unload_game();
         retro_deinit();
+    }
+
+    /// RetroArch's menu path re-reads the submitted frame buffer after
+    /// `retro_run` returns: the Ozone background shows the paused last
+    /// frame. A per-run temporary exposed freed heap to that read, and the
+    /// menu's own allocations smeared garbage over the game art
+    /// (2026-11-29 ghosting report). The core must hand `video_refresh`
+    /// one stable allocation that is refreshed in place.
+    #[test]
+    #[ignore = "requires local .app assets (set SF_GAME_DIR)"]
+    fn video_refresh_hands_out_one_stable_frame_buffer() {
+        let _content_lock = CONTENT_LOCK.lock().unwrap();
+        let game_dir = std::env::var_os("SF_GAME_DIR").expect("SF_GAME_DIR is not set");
+        let game_path = std::path::PathBuf::from(game_dir)
+            .join("黄金矿工")
+            .join("hjkg_QVGA_SNOWFISHV2.app");
+        assert!(game_path.is_file(), "missing {}", game_path.display());
+        let game_path = CString::new(game_path.to_string_lossy().as_bytes()).unwrap();
+
+        retro_set_environment(test_environment);
+        retro_set_video_refresh(test_video_refresh);
+        retro_set_audio_sample_batch(test_audio_batch);
+        retro_set_input_poll(test_input_poll);
+        retro_set_input_state(test_input_state);
+        retro_init();
+
+        let info = retro_game_info {
+            path: game_path.as_ptr(),
+            data: ptr::null(),
+            size: 0,
+            meta: ptr::null(),
+        };
+        assert!(
+            retro_load_game(&info),
+            "failed to load {}",
+            game_path.to_string_lossy()
+        );
+
+        retro_run();
+        let first_ptr = LAST_VIDEO_PTR
+            .lock()
+            .unwrap()
+            .expect("video was not submitted");
+        let frame_len = (DISPLAY_WIDTH * DISPLAY_HEIGHT * 4) as usize;
+
+        // A same-size decoy kept alive across the next run. With a per-run
+        // temporary the allocator serves it the just-freed frame block, so
+        // the second run would submit a different pointer.
+        let mut decoy = vec![0x5Au32; DISPLAY_WIDTH as usize * DISPLAY_HEIGHT as usize];
+        std::hint::black_box(&mut decoy);
+
+        retro_run();
+        let second_ptr = LAST_VIDEO_PTR
+            .lock()
+            .unwrap()
+            .expect("video was not submitted");
+        assert_eq!(
+            first_ptr, second_ptr,
+            "the frame buffer must stay valid across runs"
+        );
+
+        // The stable buffer is refreshed in place: the pointer handed out
+        // for frame 1 now reads back frame 2's submitted bytes.
+        let submitted = LAST_VIDEO
+            .lock()
+            .unwrap()
+            .clone()
+            .expect("video was not submitted");
+        let (_, _, _, bytes2) = submitted;
+        let readback = unsafe { std::slice::from_raw_parts(first_ptr as *const u8, frame_len) };
+        assert_eq!(
+            readback,
+            bytes2.as_slice(),
+            "the buffer must hold the newest frame"
+        );
+
+        retro_unload_game();
+        retro_deinit();
+        std::hint::black_box(decoy);
     }
 }
