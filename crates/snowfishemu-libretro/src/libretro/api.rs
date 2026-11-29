@@ -1424,7 +1424,7 @@ mod tests {
         assert!(profile.contains("\"so_name\": \"libsnowfishemu.so\""));
         // Keep the profile in step with retro_get_system_info() and the
         // state format; both are checked above and in the save-state tests.
-        assert!(profile.contains("\"supported_extensions\": [\"app\"]"));
+        assert!(profile.contains("\"supported_extensions\": [\"app\", \"zip\"]"));
         assert!(profile.contains(&format!("\"save_state_format\": {SAVE_STATE_FORMAT}")));
     }
 
