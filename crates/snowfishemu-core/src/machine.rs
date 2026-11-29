@@ -396,6 +396,7 @@ pub struct SnowFishMachine {
     timers: Vec<GuestTimer>,
     ui_timers: Vec<UiTimer>,
     ui_clock_ms: u64,
+    timer_polled_input: bool,
     /// Persistent contents of the guest-writable service files (the SMS
     /// billing records), keyed by full path.
     named_files: std::collections::HashMap<String, Vec<u8>>,
@@ -505,7 +506,8 @@ impl SnowFishMachine {
         let legacy_check = LegacyCheck::detect(&image);
         let tariff_check = TariffCheck::detect(&image);
         let default_font_width_entry = sdk::default_font_width_entry(&image);
-        let app_pump = legacy_check.is_none() && std::env::var_os("SF_NO_APP_PUMP").is_none();
+        let timer_polled_input = legacy_check.is_some() || sdk::has_stateful_resume(&image);
+        let app_pump = !timer_polled_input && std::env::var_os("SF_NO_APP_PUMP").is_none();
         let mut mem = GuestMem::new(image.header.image_size());
         let image_size = image.header.image_size();
         mem.write(CODE_BASE, &image.code)?;
@@ -594,6 +596,7 @@ impl SnowFishMachine {
             timers: Vec::new(),
             ui_timers: Vec::new(),
             ui_clock_ms: 0,
+            timer_polled_input,
             named_files: std::collections::HashMap::new(),
             // Free-play provisioning and the offline HTTP responder are on
             // by default so every title launches the same way;
@@ -608,7 +611,7 @@ impl SnowFishMachine {
                 asset_match: std::env::var("SF_SERVE_MATCH").unwrap_or_else(|_| ".pak".into()),
                 ..HttpResponder::default()
             },
-            // The older SDK owns the event loop after the first resume.
+            // Recognized handlers own their event loop after boot resume.
             app_pump,
         };
         // The registered-handset callables back the default-on answers; a
@@ -795,7 +798,7 @@ impl SnowFishMachine {
         }
         match w.slot {
             0x014 | 0x018 | 0x01C | 0x48 | 0x4C | 0x7C | 0x58 | 0x5C | 0x60 | 0x64 | 0x68
-            | 0x6C | 0x108 | 0x4E8 | 0x4EC | 0x524 | 0xAC | 0xE4 => Some(w.ret),
+            | 0x6C | 0x108 | 0x4E8 | 0x4EC | 0x524 | 0xAC | 0xB0 | 0xE4 => Some(w.ret),
             0x12C | 0x130 | 0x134 | 0x140 | 0x14C | 0x154 | 0x158 | 0x180 | 0x198 | 0x194
             | 0x184 | 0x15C | 0x010 => Some(w.ret),
             // The guest's music engine hands tunes to the platform through
@@ -1315,6 +1318,20 @@ impl SnowFishMachine {
                 }
                 Some(0u32)
             }
+            0xB0 => {
+                // Read the handset IMEI and complete the guest's status word.
+                let (buffer, status) = (r(0), r(1));
+                let imei = b"000000000000018\0";
+                if self.mem.slice(buffer, imei.len() as u32).is_ok()
+                    && self.mem.slice(status, 4).is_ok()
+                {
+                    self.mem.write(buffer, imei)?;
+                    self.mem.write_u32(status, 0)?;
+                    Some(0)
+                } else {
+                    Some(u32::MAX)
+                }
+            }
             0xAC => {
                 // arm(context, period_ms, callback) -> handle
                 //
@@ -1618,13 +1635,14 @@ impl SnowFishMachine {
                 self.draw_bitmap(bmp_ptr, (sx, sy), size, (dx, dy), transform, anchor)?;
             }
             0x134 => {
-                // blit(obj, bmp, x, y, flags) — the five-argument form of
+                // blit(obj, bmp, x, y, anchor) — the five-argument form of
                 // +0x198: the bitmap is drawn at its own size, so the
                 // descriptor supplies the source dimensions.
                 let bmp_ptr = r(1);
                 let dx = r(2) as i32;
                 let dy = r(3) as i32;
-                self.draw_bitmap(bmp_ptr, (0, 0), None, (dx, dy), 0, 0)?;
+                let anchor = self.stack_arg(sp, self.sp_adjust(ret), 1)?;
+                self.draw_bitmap(bmp_ptr, (0, 0), None, (dx, dy), 0, anchor)?;
             }
             0x194 => {
                 self.gdi.op_bmp();
@@ -2557,8 +2575,7 @@ impl SnowFishMachine {
                 }
             }
         }
-        let poll_keys =
-            self.legacy_check.is_some() && !resume_each_frame && !self.ui_timers.is_empty();
+        let poll_keys = self.timer_polled_input && !resume_each_frame && !self.ui_timers.is_empty();
         // This SDK clears the key on release before its timer can sample it.
         // Deliver one press per poll and leave its release queued until the next poll.
         if !poll_keys
@@ -2987,6 +3004,7 @@ mod tests {
         m.cpu.reg_set(1, desc);
         m.cpu.reg_set(2, 10);
         m.cpu.reg_set(3, 20);
+        m.mem.write_u32(sp + 4, 0).unwrap();
         m.exec_gdi(0x134, 0).unwrap();
         assert_eq!(&m.frame_pixels()[first..first + 3], &[WHITE, RED, WHITE]);
 
@@ -2998,11 +3016,12 @@ mod tests {
         m.cpu.reg_set(1, desc);
         m.cpu.reg_set(2, 10);
         m.cpu.reg_set(3, 20);
+        m.mem.write_u32(sp + 4, 0).unwrap();
         m.exec_gdi(0x134, 0).unwrap();
         assert_eq!(&m.frame_pixels()[first..first + 3], &[BLUE, RED, BLUE]);
     }
 
-    /// +0x134 is the five-argument blit — `draw(obj, bmp, x, y, flags)` — and
+    /// +0x134 is the five-argument blit — `draw(obj, bmp, x, y, anchor)` — and
     /// the clip window is the bitmap's own size. It used to be a silent
     /// no-op, which left every title that paints through it with nothing but
     /// its background.
@@ -3011,6 +3030,7 @@ mod tests {
         let mut m = SnowFishMachine::load(build_test_image(), &[]).unwrap();
         let desc = HEAP_BASE;
         let data = HEAP_BASE + 0x100;
+        m.cpu.reg_set(armv4t_emu::reg::SP, STACK_TOP - 8);
         m.mem.write_u32(desc, 4).unwrap(); // sw
         m.mem.write_u32(desc + 4, 4).unwrap(); // sh
         m.mem.write_u32(desc + 8, 0).unwrap(); // key: none
@@ -3029,6 +3049,55 @@ mod tests {
         assert_eq!(px[20 * 240 + 10], RED, "first pixel of the blit");
         assert_eq!(px[23 * 240 + 13], RED, "last pixel of the blit");
         assert_eq!(px[20 * 240 + 14], WHITE, "nothing past the bitmap");
+    }
+
+    #[test]
+    fn handset_imei_completes_the_status_and_fills_the_buffer() {
+        let mut m = SnowFishMachine::load(build_test_image(), &[]).unwrap();
+        let buffer = HEAP_BASE;
+        let status = HEAP_BASE + 0x20;
+        m.mem.write_u32(status, u32::MAX).unwrap();
+        m.cpu.reg_set(0, buffer);
+        m.cpu.reg_set(1, status);
+
+        m.exec_slot(0xB0, CODE_BASE).unwrap();
+
+        assert_eq!(m.cpu.reg_get(0), 0);
+        assert_eq!(m.mem.read_u32(status).unwrap(), 0);
+        let imei = m.mem.slice(buffer, 16).unwrap();
+        assert!(imei[..15].iter().all(u8::is_ascii_digit));
+        assert_eq!(imei[15], 0);
+
+        m.mem.write_u8(buffer, b'?').unwrap();
+        m.cpu.reg_set(0, buffer);
+        m.cpu.reg_set(1, 0);
+        m.exec_slot(0xB0, CODE_BASE).unwrap();
+        assert_eq!(m.cpu.reg_get(0), u32::MAX);
+        assert_eq!(m.mem.read_u8(buffer).unwrap(), b'?');
+    }
+
+    #[test]
+    fn blit_anchors_the_full_bitmap_before_clipping() {
+        let mut m = SnowFishMachine::load(build_test_image(), &[]).unwrap();
+        let desc = HEAP_BASE;
+        let data = HEAP_BASE + 0x100;
+        let sp = HEAP_BASE + 0x200;
+        m.mem.write_u32(desc, 4).unwrap();
+        m.mem.write_u32(desc + 4, 1).unwrap();
+        m.mem.write_u32(desc + 16, data).unwrap();
+        m.mem.write_u16(data, 0xF800).unwrap();
+        m.mem.write_u16(data + 6, 0x001F).unwrap();
+        m.cpu.reg_set(armv4t_emu::reg::SP, sp);
+        m.mem.write_u32(sp + 4, 0x11).unwrap();
+        m.cpu.reg_set(1, desc);
+        m.cpu.reg_set(2, 2);
+        m.cpu.reg_set(3, 0);
+
+        m.exec_gdi(0x134, 0).unwrap();
+
+        let pixels = m.frame_pixels();
+        assert_eq!(pixels[0], RED);
+        assert_eq!(pixels[3], BLUE);
     }
 
     #[test]
@@ -3076,6 +3145,7 @@ mod tests {
         let desc = HEAP_BASE;
         let pal = HEAP_BASE + 0x40;
         let data = HEAP_BASE + 0x300;
+        m.cpu.reg_set(armv4t_emu::reg::SP, STACK_TOP - 8);
         m.mem.write_u32(desc, 3).unwrap(); // sw
         m.mem.write_u32(desc + 4, 1).unwrap(); // sh
         m.mem.write_u32(desc + 8, 0).unwrap(); // key: index 0

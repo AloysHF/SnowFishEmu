@@ -31,13 +31,13 @@ identifiers. Save states use the `SFEMSTAT` signature.
 - **ARM/Thumb CPU emulation** — ARMv4T core with ARMv5TE completion
   (BLX interworking, DSP multiplies)
 - **Service bridge** — platform API table with wrapper-based dispatch:
-  logging, guest file I/O over the package container, and the LZ stream
-  decompressor (bit-exact with the platform's decoder)
+  logging, guest file I/O over the package container, a synthetic handset
+  IMEI, and the LZ stream decompressor (bit-exact with the platform's decoder)
 - **GDI display bridge** — RGB565 framebuffer (240x320) with region
   fills, single-pixel lines, destination clipping, palette/RGB bitmap blits
-  with source cropping, mirroring and color-key transparency. CJK text
-  uses an embedded 16-pixel bitmap font. The height, glyph-width, and
-  string-width queries use the same metrics as drawing.
+  with destination anchoring, source cropping, mirroring and color-key
+  transparency. CJK text uses an embedded 16-pixel bitmap font. The
+  height, glyph-width, and string-width queries use the same metrics as drawing.
 - **UI timer service** — the repeating arm/callback pair every title
   registers during create, pumped on a millisecond frame clock so the
   guest's own 60-120 ms screen pumps fire at their designed rates
@@ -45,8 +45,9 @@ identifiers. Save states use the `SFEMSTAT` signature.
   locally so applications reach their menus without retired servers;
   see [docs/Game-Compatibility.md](docs/Game-Compatibility.md)
 - **App-activate frame pump** — repeated selector 3 (`EVT_APP_RESUME`)
-  drives repaints for SDK builds that rely on it. The legacy SDK uses its
-  boot resume and polls queued input on its UI timer thereafter.
+  drives repaints for SDK builds that rely on it. Builds with recognized
+  stateful resume handlers use the boot event and poll queued input on
+  their UI timers thereafter.
 - **Offline HTTP responder** — the platform answers the SDK's
   carrier-facing HTTP transaction locally with a payload-free `200 OK`,
   runs the SDK's own result parser and notifies its registered completion

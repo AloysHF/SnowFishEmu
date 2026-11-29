@@ -84,6 +84,7 @@ Implemented platform slots cover logging (`+0x7C`), guest file I/O over the
 package container and sibling resources (including file length at `+0x6C`,
 with the `__`-prefixed service files backed by an in-memory store), the LZ
 stream decompressor (`+0x108`), the UI timer arms (`+0x0AC`, `+0x500`),
+the synthetic handset IMEI query (`+0x0B0`),
 carrier-billing capability (`+0x4C`), the subscriber-identity lookup shape
 of `+0x524`, and the socket/bearer slots the SDK's HTTP transactions use
 (`+0x0C8`–`+0x0F0`, `+0x568`–`+0x570`). See
@@ -102,10 +103,10 @@ The offline services are enabled by default.
   load supply the state addresses for local checks and tariff requests.
   Checks and tariff requests complete locally with success through the
   registered callback. The boot capability query stays enabled.
-- The older SDK starts its own timer after boot resume and consumes key
-  presses at the timer poll. One press is dispatched per poll so short
-  taps reach the game before their releases. Other SDKs still receive
-  the per-frame resume event.
+- Builds with recognized stateful resume handlers start their own timers
+  after boot resume. One key press is dispatched per poll so short taps
+  reach the game before their releases. Other builds receive the
+  per-frame resume event for repaints.
 
 The frontends send separate device codes for D-pad directions and
 number keys. Headless replay aliases map to the same direction codes.
@@ -142,9 +143,10 @@ size its in-game notice panels.
 Bitmap descriptors carry width, height, color key, palette pointer/mode and
 a data pointer with a fallback read; palette mode is detected from whether
 the palette word is a pointer. The draw slot (`+0x198`) anchors the
-requested source rectangle at the destination using its size and the
-anchor flags. Colors reach the framebuffer in RGB565, and the canvas
-keeps the guest's RGB888 pen.
+requested source rectangle using its size. The whole-bitmap blit
+(`+0x134`) applies the same destination anchors using the bitmap size.
+Colors reach the framebuffer in RGB565, and the canvas keeps the
+guest's RGB888 pen.
 
 The clip bounds subsequent fills, lines, text and bitmap draws. Guests can
 position an entire sprite atlas behind a small clip to render one tile. The

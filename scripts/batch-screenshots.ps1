@@ -87,6 +87,30 @@ $recipes = @{
         Frames = 200
         Press  = @("30:10", "60:10", "90:5", "120:5", "150:10", "180:5")
     }
+    "cjns_QVGA_SNOWFISHV2" = @{
+        Frames = 165
+        Press  = @("60:10", "130:10")
+    }
+    "cs_QVGA_SNOWFISHV2" = @{
+        Frames = 230
+        Press  = @("110:10", "165:5")
+    }
+    "djz1945_QVGA_SNOWFISHV2" = @{
+        Frames = 235
+        Press  = @("60:10", "105:10", "150:10", "195:10")
+    }
+    "fktj_QVGA_SNOWFISHV2" = @{
+        Frames = 140
+        Press  = @("60:10", "105:10")
+    }
+    "LanderPoker3_QVGA_SNOWFISHV2" = @{
+        Frames = 395
+        Press  = @("60:10", "105:10", "320:10")
+    }
+    "ldzj_QVGA_SNOWFISHV2" = @{
+        Frames = 110
+        Press  = @("60:10")
+    }
     "ddz_QVGA_SNOWFISHV2" = @{
         Frames = 200
         Press  = @("30:10")
