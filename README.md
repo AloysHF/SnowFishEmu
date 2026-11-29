@@ -36,7 +36,8 @@ identifiers. Save states use the `SFEMSTAT` signature.
 - **GDI display bridge** — RGB565 framebuffer (240x320) with region
   fills, single-pixel lines, destination clipping with full-screen reset,
   and palette/RGB bitmap blits with destination anchoring, source cropping,
-  mirroring and color-key transparency. CJK text uses an embedded 16-pixel bitmap font. The
+  mirroring, quarter-turn rotation, and color-key transparency. CJK text
+  uses an embedded 16-pixel bitmap font for glyphs and text runs. The
   height, glyph-width, and string-width queries use the same metrics as drawing.
 - **UI timer service** — the repeating arm/callback pair every title
   registers during create, pumped on a millisecond frame clock so the
@@ -45,9 +46,10 @@ identifiers. Save states use the `SFEMSTAT` signature.
   locally so applications reach their menus without retired servers;
   see [docs/Game-Compatibility.md](docs/Game-Compatibility.md)
 - **App-activate frame pump** — repeated selector 3 (`EVT_APP_RESUME`)
-  drives repaints for SDK builds that rely on it. Builds with recognized
-  stateful resume handlers use the boot event and poll queued input on
-  their UI timers thereafter.
+  drives repaints for SDK builds that rely on it. Builds whose resume
+  handlers restart a screen or pause active play receive the boot event.
+  Applications that sample keys on UI timers receive queued presses
+  before the timer poll.
 - **Offline HTTP responder** — the platform answers the SDK's
   carrier-facing HTTP transaction locally with a payload-free `200 OK`,
   runs the SDK's own result parser and notifies its registered completion

@@ -58,22 +58,43 @@ pub(crate) fn has_stateful_resume(image: &SfaImage) -> bool {
             0xe5c6_5c35,
         ],
     ];
+    HANDLERS
+        .iter()
+        .any(|handler| has_arm_sequence(image, handler))
+}
+
+/// Identifies a resume handler that opens the pause menu during active play.
+pub(crate) fn resume_pauses_play(image: &SfaImage) -> bool {
+    const HANDLER: &[u32] = &[
+        0xe592_3004,
+        0xe353_0010,
+        0xe92d_4010,
+        0xe1a0_4000,
+        0x1a00_0003,
+        0xe592_3008,
+        0xe353_0014,
+        0x0283_3002,
+        0x0582_3008,
+        0xeb00_0000,
+    ];
+    has_arm_sequence(image, HANDLER)
+}
+
+fn has_arm_sequence(image: &SfaImage, sequence: &[u32]) -> bool {
     let code = &image.code[..image.header.code_size as usize];
-    HANDLERS.iter().any(|handler| {
-        code.windows(handler.len() * 4).step_by(4).any(|window| {
-            window
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .zip(*handler)
-                .all(|(bytes, &expected)| {
-                    let opcode = u32::from_le_bytes(*bytes);
-                    match expected {
-                        0xea00_0000 | 0xeb00_0000 | 0x0b00_0000 => opcode & 0xff00_0000 == expected,
-                        _ => opcode == expected,
-                    }
-                })
-        })
+    code.windows(sequence.len() * 4).step_by(4).any(|window| {
+        window
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(sequence)
+            .all(|(bytes, &expected)| {
+                let opcode = u32::from_le_bytes(*bytes);
+                match expected {
+                    0xea00_0000 | 0xeb00_0000 | 0x0b00_0000 => opcode & 0xff00_0000 == expected,
+                    _ => opcode == expected,
+                }
+            })
     })
 }
 

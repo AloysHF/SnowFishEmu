@@ -77,12 +77,12 @@ frames 30, 60, 90, 120, 150 and 180, with keys 10, 10, 5, 5, 10 and 5.
 | 夺宝奇兵 | `dbqb` | <img src="images/夺宝奇兵.png" width="120" alt="夺宝奇兵"> | Title |
 | 俄罗斯方块 | `FangKuai` | <img src="images/俄罗斯方块.png" width="120" alt="俄罗斯方块"> | Title |
 | 反恐精英 | `cs` | <img src="images/反恐精英.png" width="120" alt="反恐精英"> | Start Game opens weapon selection after confirming audio. |
-| 公主台球2008 | `pool2008` | <img src="images/公主台球2008.png" width="120" alt="公主台球2008"> | Trial prompt |
+| 公主台球2008 | `pool2008` | <img src="images/公主台球2008.png" width="120" alt="公主台球2008"> | Character selection after confirming the trial and audio prompts. |
 | 观音求签 | `gyqq` | <img src="images/观音求签.png" width="120" alt="观音求签"> | Audio prompt |
 | 黑白棋 | `trunk2` | <img src="images/黑白棋.png" width="120" alt="黑白棋"> | Trial prompt |
-| 欢天喜地斗地主 | `htxdddz` | <img src="images/欢天喜地斗地主.png" width="120" alt="欢天喜地斗地主"> | Trial prompt |
+| 欢天喜地斗地主 | `htxdddz` | <img src="images/欢天喜地斗地主.png" width="120" alt="欢天喜地斗地主"> | Complete mirrored menus and card table. Character confirmation reaches bidding. |
 | 角色幻想都市 | `sexycity` | <img src="images/角色幻想都市.png" width="120" alt="角色幻想都市"> | Menu |
-| 金庸群侠七书篇 | `jyqx` | <img src="images/金庸群侠七书篇.png" width="120" alt="金庸群侠七书篇"> | Audio prompt |
+| 金庸群侠七书篇 | `jyqx` | <img src="images/金庸群侠七书篇.png" width="120" alt="金庸群侠七书篇"> | Readable opening dialogue after audio confirmation and Start Game. The confirm key advances the dialogue. |
 | 劲乐派对 | `jypd` | <img src="images/劲乐派对.png" width="120" alt="劲乐派对"> | Menu |
 | 经典艺术百宝盒 | `Artist` | <img src="images/经典艺术百宝盒.png" width="120" alt="经典艺术百宝盒"> | Title |
 | 经典音乐百宝盒 | `musician` | <img src="images/经典音乐百宝盒.png" width="120" alt="经典音乐百宝盒"> | Title |
@@ -95,7 +95,7 @@ frames 30, 60, 90, 120, 150 and 180, with keys 10, 10, 5, 5, 10 and 5.
 | 乱世群英-三国麻将 | `SanguoMJ` | <img src="images/乱世群英-三国麻将.png" width="120" alt="乱世群英-三国麻将"> | Splash |
 | 麻将天后 | `Majiang` | <img src="images/麻将天后.png" width="120" alt="麻将天后"> | Menu |
 | 明星模仿秀-超级斗地主 | `ddz` | <img src="images/明星模仿秀-超级斗地主.png" width="120" alt="明星模仿秀-超级斗地主"> | Title. A fresh boot opens the audio prompt. Either soft key advances to the title screen. |
-| 魔塔2(宝莲灯) | `mota2` | <img src="images/魔塔2(宝莲灯).png" width="120" alt="魔塔2(宝莲灯)"> | Audio prompt |
+| 魔塔2(宝莲灯) | `mota2` | <img src="images/魔塔2(宝莲灯).png" width="120" alt="魔塔2(宝莲灯)"> | First floor. Directional input moves the player and redraws the previous map tile. |
 | 南帝北丐双龙会 | `ndbgslh` | <img src="images/南帝北丐双龙会.png" width="120" alt="南帝北丐双龙会"> | Title. Title art and Start Game load from the sibling indexed pack. |
 | 热舞旋风 | `dance` | <img src="images/热舞旋风.png" width="120" alt="热舞旋风"> | **Menu.** The title and main menu render on startup. The left soft key opens difficulty selection. |
 | 忍者传说 | `huoying` | <img src="images/忍者传说.png" width="120" alt="忍者传说"> | Audio prompt |
@@ -109,7 +109,7 @@ frames 30, 60, 90, 120, 150 and 180, with keys 10, 10, 5, 5, 10 and 5.
 | 塔防之乱舞三国-危城无双续 | `sanguotd2` | <img src="images/塔防之乱舞三国-危城无双续.png" width="120" alt="塔防之乱舞三国-危城无双续"> | Audio prompt |
 | 天使方块 | `AngelCube` | <img src="images/天使方块.png" width="120" alt="天使方块"> | Menu |
 | 愚人大师 | `YRDS2` | <img src="images/愚人大师.png" width="120" alt="愚人大师"> | Trial prompt |
-| CS反恐特警 | `fktj` | <img src="images/CS反恐特警.png" width="120" alt="CS反恐特警"> | Mission briefing. The Return action in the pause menu resumes the mission. |
+| CS反恐特警 | `fktj` | <img src="images/CS反恐特警.png" width="120" alt="CS反恐特警"> | First mission. City scenery renders and the pause menu returns to the mission. |
 
 ## Reaching the play state
 
@@ -264,8 +264,6 @@ the game completes its legacy service check when the final page closes.
 
 ## Known gaps
 
-- **First-level graphics** in CS反恐特警 still show missing scenery
-  during the scripted input checks.
 - **`__sfnetinfo__` is still refused**: the SDK reads that retry counter
   before posting; re-deriving its record layout would let the pay
   service skip the network round-trip entirely.
@@ -295,7 +293,8 @@ framebuffer at `540720:25800` (raw RGB565).
 Set `SF_GAME_DIR` to the directory containing the title folders and run
 `cargo test --release -p snowfishemu-core --test startup_and_controls -- --ignored`
 to replay the startup, input, and rendering checks reported in
-[issue #11](https://github.com/AloysHF/SnowFishEmu/issues/11).
+[issue #11](https://github.com/AloysHF/SnowFishEmu/issues/11) and
+[issue #12](https://github.com/AloysHF/SnowFishEmu/issues/12).
 
 ### Debug environment variables
 

@@ -42,8 +42,9 @@ crates/
    writes its dispatch-block pointer to `app_addr + 0x1C`.
 4. The boot sequence then posts selector 1 (start), selector 2
    (app activate — titles complete their boot state there), and selector 3
-   (app resume). Event calls enter through the dispatch block: `PC =
-   *(block)`, `R0 = block`.
+   (app resume). Event calls enter through the dispatch block with
+   `PC = *(block)` and `R0 = block`. The guest owns the rest of the
+   registered block and initializes its own application state.
 5. Per-frame ticks use selector 10 (~50 ms pacing); key input uses selectors
    6 (press) / 5 (release) with MTK key codes (`KEY_MAP` in `machine.rs`).
 
@@ -103,17 +104,19 @@ The offline services are enabled by default.
   load supply the state addresses for local checks and tariff requests.
   Checks and tariff requests complete locally with success through the
   registered callback. The boot capability query stays enabled.
-- Builds with recognized stateful resume handlers start their own timers
-  after boot resume. One key press is dispatched per poll so short taps
-  reach the game before their releases. Other builds receive the
-  per-frame resume event for repaints.
+- Builds whose resume handlers reset a screen or pause active play
+  receive an initial resume event. The UI timers drive subsequent
+  updates. Builds that sample input in timer callbacks receive one
+  key press per poll so short taps reach the game before their releases.
+  Builds that repaint on resume continue to receive it per frame.
 
 The frontends send separate device codes for D-pad directions and
 number keys. Headless replay aliases map to the same direction codes.
 
-The platform implements the guest's random and seed calls. The stream is
-deterministic for the same seed and call sequence, and its state is part
-of the platform memory captured in save states.
+The platform implements the guest's random and seed calls. Random draws
+span the full 16-bit range used by applications to index cards and items.
+The stream is deterministic for the same seed and call sequence, and its
+state is part of the platform memory captured in save states.
 
 Unknown slots are not silently ignored: unimplemented slots the corpus
 exercises are recorded, and `SF_TRACE` logs every platform slot and GDI
@@ -125,9 +128,9 @@ The guest owns a 240x320 RGB565 surface at `0x540720`, managed by the GDI
 bridge (`gdi.rs`). The GDI slots the corpus drives are served natively:
 rectangular fills, clipped one-pixel lines (`+0x130`) and outlines (`+0x140`),
 the canvas pen/colour state
-(`+0x180` set-color, `+0x184` clear), text runs in UTF-16 (`+0x154`, the
-`+0x14C` character-range sibling), bitmap register/draw with palette and
-color-key semantics (`+0x194`/`+0x198`/`+0x134`), canvas clipping
+(`+0x180` set-color, `+0x184` clear), UTF-16 glyphs and text runs
+(`+0x148`, `+0x154`, and `+0x14C`), palette/RGB blits with color-key
+transparency (`+0x134`, `+0x194`, and `+0x198`), canvas clipping
 (`+0x12C` to set the clip, `+0x10C` to restore the full screen), and flush
 (`+0x010`). Text rasterizes from an embedded Unicode
 bitmap font (`unifont`), so the core does not depend on host fonts. The font
@@ -144,10 +147,11 @@ size its in-game notice panels.
 Bitmap descriptors carry width, height, color key, palette pointer/mode and
 a data pointer with a fallback read; palette mode is detected from whether
 the palette word is a pointer. The draw slot (`+0x198`) anchors the
-requested source rectangle using its size. The whole-bitmap blit
-(`+0x134`) applies the same destination anchors using the bitmap size.
-Colors reach the framebuffer in RGB565, and the canvas keeps the
-guest's RGB888 pen.
+requested source rectangle using its size after transformation. The
+whole-bitmap blits use the full bitmap dimensions, with a transform
+argument in `+0x194`. Tall tile atlases use the same byte-size bound
+and destination clipping as other bitmaps. Colors reach the framebuffer
+in RGB565, and the canvas keeps the guest's RGB888 pen.
 
 The clip bounds subsequent fills, lines, text and bitmap draws. Guests can
 position an entire sprite atlas behind a small clip to render one tile. The

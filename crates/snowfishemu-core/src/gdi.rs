@@ -274,7 +274,7 @@ impl Gdi {
         self.fill_color
     }
 
-    /// `+0x194 bmp(obj, data, w, h)` — counted only; nothing drawn.
+    /// Records a bitmap operation without drawing.
     pub fn op_bmp(&mut self) {
         self.draw_count += 1;
     }
@@ -312,29 +312,23 @@ impl Gdi {
             std::array::from_fn(|i| mem.read_u16(addr.wrapping_add(i as u32 * 2)).unwrap_or(0))
         });
         let [left, top, right, bottom] = Self::clip_bounds(mem);
-        let flip_x = matches!(transform, 1 | 3);
-        let flip_y = matches!(transform, 2 | 3);
-        // Clip in draw order so a reflected source rectangle keeps its origin.
-        let sx = if flip_x {
-            sw.saturating_sub(sx).saturating_sub(w)
-        } else {
-            sx
-        };
-        let sy = if flip_y {
-            sh.saturating_sub(sy).saturating_sub(h)
-        } else {
-            sy
-        };
-        let min_x = 0.max(sx.saturating_neg()).max(left.saturating_sub(dx));
-        let min_y = 0.max(sy.saturating_neg()).max(top.saturating_sub(dy));
-        let max_x = w.min(sw.saturating_sub(sx)).min(right.saturating_sub(dx));
-        let max_y = h.min(sh.saturating_sub(sy)).min(bottom.saturating_sub(dy));
+        let flip_x = transform & 1 != 0;
+        let flip_y = transform & 2 != 0;
+        let rotate = transform & 4 != 0;
+        let (dw, dh) = Self::draw_size((w, h), transform);
+        let min_x = 0.max(left.saturating_sub(dx));
+        let min_y = 0.max(top.saturating_sub(dy));
+        let max_x = dw.min(right.saturating_sub(dx));
+        let max_y = dh.min(bottom.saturating_sub(dy));
         for j in min_y..max_y {
-            let y = j + sy;
-            let row = (if flip_y { sh - 1 - y } else { y }) as usize * sw as usize;
             for i in min_x..max_x {
-                let x = i + sx;
-                let offset = row + (if flip_x { sw - 1 - x } else { x }) as usize;
+                let (u, v) = if rotate { (j, h - 1 - i) } else { (i, j) };
+                let x = sx.saturating_add(if flip_x { w - 1 - u } else { u });
+                let y = sy.saturating_add(if flip_y { h - 1 - v } else { v });
+                if !(0..sw).contains(&x) || !(0..sh).contains(&y) {
+                    continue;
+                }
+                let offset = y as usize * sw as usize + x as usize;
                 let (value, pixel) = match &pal_cache {
                     Some(colors) => {
                         let index = bmp[offset] as usize;
@@ -349,6 +343,14 @@ impl Gdi {
                     self.point(mem, i + dx, j + dy, pixel);
                 }
             }
+        }
+    }
+
+    pub(crate) fn draw_size((w, h): (i32, i32), transform: u32) -> (i32, i32) {
+        if transform & 4 != 0 {
+            (h, w)
+        } else {
+            (w, h)
         }
     }
 

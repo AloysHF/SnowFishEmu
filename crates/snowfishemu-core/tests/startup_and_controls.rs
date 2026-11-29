@@ -7,6 +7,7 @@ use snowfishemu_core::{res::sibling_res_candidates, SnowFishMachine};
 const BUDGET: u64 = 200_000_000;
 const WIDTH: usize = 240;
 const LEFT: u8 = 4;
+const DOWN: u8 = 14;
 const OK: u8 = 5;
 const SOFT_L: u8 = 10;
 const SOFT_R: u8 = 25;
@@ -93,7 +94,12 @@ fn counter_terrorism_unit_returns_from_the_pause_menu() {
     press(&mut machine, 245, SOFT_R);
     advance(&mut machine, 280);
     let gameplay = machine.frame_pixels();
-    assert_eq!(gameplay[100 * WIDTH + 3], 0xff00_0000, "pause panel closed");
+    assert_eq!(
+        gameplay[100 * WIDTH + 3],
+        0xffa0_b8c8,
+        "sky after closing pause"
+    );
+    assert_eq!(gameplay[170 * WIDTH + 3], 0xffd8_c498, "mission wall");
     assert!(color_count(&gameplay) > 30, "player sprites and HUD");
 }
 
@@ -186,4 +192,96 @@ fn thunder_fighter_starts_the_level_and_responds_to_left() {
         "shot column after moving left"
     );
     assert_ne!(moved[original_shot], shot_color);
+}
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn magic_tower_renders_the_floor_and_erases_the_old_player_position() {
+    let mut machine = boot("魔塔2(宝莲灯)", "mota2_QVGA_SNOWFISHV2.app");
+    press(&mut machine, 60, SOFT_L);
+    press(&mut machine, 115, SOFT_L);
+    for frame in (170..570).step_by(8) {
+        press(&mut machine, frame, DOWN);
+    }
+    advance(&mut machine, 575);
+    let before = machine.frame_pixels();
+    assert_eq!(before[40 * WIDTH + 25], 0xff50_5450, "stone tile");
+    assert_eq!(before[218 * WIDTH + 120], 0xfff0_7c48, "player sprite");
+
+    press(&mut machine, 580, LEFT);
+    advance(&mut machine, 610);
+    let after = machine.frame_pixels();
+    assert_eq!(after[218 * WIDTH + 100], 0xfff0_7c48, "player moved left");
+    assert_eq!(after[218 * WIDTH + 120], 0xff58_0808, "old tile repainted");
+}
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn happy_landlord_draws_the_mirrored_background_and_enters_bidding() {
+    let mut machine = boot("欢天喜地斗地主", "htxdddz_QVGA_SNOWFISHV2.app");
+    for frame in [60, 115, 170] {
+        press(&mut machine, frame, SOFT_L);
+    }
+    advance(&mut machine, 220);
+    let selection = machine.frame_pixels();
+    assert_eq!(selection[245 * WIDTH + 222], 0xffe0_2840, "right lantern");
+
+    press(&mut machine, 235, SOFT_L);
+    advance(&mut machine, 250);
+    let table = machine.frame_pixels();
+    assert_eq!(
+        table[229 * WIDTH + 16],
+        0xff60_7ca0,
+        "left side of the table"
+    );
+    assert_eq!(
+        table[229 * WIDTH + 210],
+        0xff60_88b8,
+        "right side of the table"
+    );
+    let cards = (250..283)
+        .flat_map(|y| &table[y * WIDTH + 10..y * WIDTH + 195])
+        .filter(|&&pixel| pixel == 0xfff8_f8f8)
+        .count();
+    assert!(cards > 3_000, "the player's hand has been dealt");
+}
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn princess_pool_leaves_the_trial_prompt_for_the_game_menu() {
+    let mut machine = boot("公主台球2008", "pool2008_QVGA_SNOWFISHV2.app");
+    for frame in [60, 115, 220] {
+        press(&mut machine, frame, SOFT_L);
+    }
+    advance(&mut machine, 350);
+    let menu = machine.frame_pixels();
+    assert_eq!(menu[100 * WIDTH + 12], 0xfff8_b828, "portrait frame");
+    assert_eq!(menu[99 * WIDTH + 137], 0xff88_2848, "player portrait");
+}
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn seven_books_draws_and_advances_the_opening_dialogue() {
+    let mut machine = boot("金庸群侠七书篇", "jyqx_QVGA_SNOWFISHV2.app");
+    press(&mut machine, 60, SOFT_L);
+    press(&mut machine, 115, OK);
+    press(&mut machine, 170, SOFT_L);
+    advance(&mut machine, 285);
+    let dialogue = machine.frame_pixels();
+    assert_eq!(dialogue[210 * WIDTH + 2], 0xffd8_8c08, "left border");
+    assert_eq!(dialogue[210 * WIDTH + 237], 0xffd8_8c08, "right border");
+    assert_eq!(
+        dialogue[211 * WIDTH + 78],
+        0xfff8_fc00,
+        "first dialogue text"
+    );
+
+    press(&mut machine, 300, SOFT_L);
+    advance(&mut machine, 345);
+    let next = machine.frame_pixels();
+    let changed = (194..246)
+        .flat_map(|y| y * WIDTH + 74..y * WIDTH + 210)
+        .filter(|&index| dialogue[index] != next[index])
+        .count();
+    assert!(changed > 200, "dialogue text advanced");
 }

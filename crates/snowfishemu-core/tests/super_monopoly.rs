@@ -11,7 +11,8 @@ fn starts_a_new_game_without_dispatching_a_data_pointer() {
     machine.boot(BUDGET).unwrap();
 
     let presses = [(30, 10), (60, 10), (90, 5), (120, 5), (150, 10), (180, 5)];
-    for frame in 0..200 {
+    // Let the opening dice animation clear before checking the board.
+    for frame in 0..225 {
         for (when, key) in presses {
             if frame == when || frame == when + 2 {
                 machine.set_key(key, frame == when).unwrap();

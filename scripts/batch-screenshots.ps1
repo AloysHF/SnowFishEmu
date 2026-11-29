@@ -100,8 +100,24 @@ $recipes = @{
         Press  = @("60:10", "105:10", "150:10", "195:10")
     }
     "fktj_QVGA_SNOWFISHV2" = @{
-        Frames = 140
-        Press  = @("60:10", "105:10")
+        Frames = 280
+        Press  = @("60:10", "105:10", "145:25", "195:10", "245:25")
+    }
+    "mota2_QVGA_SNOWFISHV2" = @{
+        Frames = 610
+        Press  = @("60:10", "115:10") + @(0..49 | ForEach-Object { "$((170 + 8 * $_)):14" }) + @("580:15")
+    }
+    "htxdddz_QVGA_SNOWFISHV2" = @{
+        Frames = 250
+        Press  = @("60:10", "115:10", "170:10", "235:10")
+    }
+    "pool2008_QVGA_SNOWFISHV2" = @{
+        Frames = 350
+        Press  = @("60:10", "115:10", "220:10")
+    }
+    "jyqx_QVGA_SNOWFISHV2" = @{
+        Frames = 285
+        Press  = @("60:10", "115:5", "170:10")
     }
     "LanderPoker3_QVGA_SNOWFISHV2" = @{
         Frames = 395

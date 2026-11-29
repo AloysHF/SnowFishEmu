@@ -120,15 +120,16 @@ executes through the root-table stubs unchanged.
 | `+0x130` | GDI line(obj, x0, y0, x1, y1) with the canvas pen |
 | `+0x134` | GDI blit(obj, bmp, x, y, anchor) with the full bitmap dimensions |
 | `+0x140` | GDI rectangle outline(obj, x, y, w, h) with the canvas pen |
+| `+0x148` | GDI glyph(obj, UTF-16 code unit, x, y, anchor) with the canvas pen |
 | `+0x14C` | GDI text run(obj, u16 string, first, count, x, y, flags) |
 | `+0x154` | GDI text(obj, u16 string, x, y, font), using the canvas RGB888 pen |
 | `+0x15C` | GDI fill(obj, x, y, w, h) with the canvas pen |
 | `+0x180` | GDI set-color(obj, rgb888) |
 | `+0x184` | GDI clear / pen color |
-| `+0x194` | GDI bitmap register |
+| `+0x194` | GDI blit_transformed(obj, bmp, x, y, anchor, transform) with the full bitmap dimensions |
 | `+0x198` | GDI draw(obj, bmp, sx, sy, w, h, transform, dx, dy, anchor). Anchor bits 1 and 2 center horizontally and vertically, and bits 8 and 32 align to the right and bottom edges. |
 | `+0x4C` | Carrier-billing capability query (1 = phone can bill) |
-| `+0x4E8` | Advance the platform PRNG and return a 15-bit nonnegative integer |
+| `+0x4E8` | Advance the platform PRNG and return a 16-bit nonnegative integer |
 | `+0x4EC` | Seed the platform PRNG with a 32-bit value in r0 |
 | `+0x500` | Timer start (id, callback, context) |
 | `+0x524` | Service lookup (see below) |
@@ -306,11 +307,15 @@ Two platform facilities close that loop:
   and advance from their timer callbacks. `SF_NO_APP_PUMP=1`, `--no-app-pump` and
   `set_app_pump(false)` disable repeated resume events for diagnostics.
 
-`+0x134` and `+0x198` consume the same bitmap descriptor. `+0x198` takes
-the source origin `(sx, sy)` in r2/r3 and the crop dimensions `(w, h)`
-on the stack. Its transform values 1, 2 and 3 mirror the selected region
-horizontally, vertically and along both axes, respectively. `+0x134`
-uses the entire source bitmap. Both calls apply the destination anchor
+`+0x134`, `+0x194`, and `+0x198` consume the same bitmap descriptor.
+`+0x198` takes the source origin `(sx, sy)` in r2/r3 and the crop
+dimensions `(w, h)` on the stack. The whole-bitmap forms use the source
+bitmap's dimensions.
+
+In `+0x194` and `+0x198`, transform bits 1 and 2 reflect the selected
+region horizontally and vertically. Bit 4 rotates it a quarter turn
+clockwise after reflection and exchanges its drawn width and height.
+All three calls apply the destination anchor to the drawn dimensions
 before clipping.
 
 For the UI timer interception, a word-aligned callback must be within the
