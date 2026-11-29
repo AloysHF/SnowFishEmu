@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 use snowfishemu_core::{res::sibling_res_candidates, SnowFishMachine};
@@ -17,9 +18,7 @@ fn boot(directory: &str, package: &str) -> SnowFishMachine {
         .unwrap()
         .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .collect();
-    let stem = Path::new(package)
-        .file_stem()
-        .and_then(|stem| stem.to_str());
+    let stem = Path::new(package).file_stem().and_then(OsStr::to_str);
     let companions = sibling_res_candidates(stem, package, names)
         .into_iter()
         .map(|name| std::fs::read(directory.join(name)).unwrap())
