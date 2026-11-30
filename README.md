@@ -37,11 +37,12 @@ identifiers. Save states use the `SFEMSTAT` signature.
   fills, single-pixel lines, destination clipping with full-screen reset,
   and palette/RGB bitmap blits with destination anchoring, source cropping,
   mirroring, quarter-turn rotation, and color-key transparency. CJK text
-  uses an embedded 16-pixel bitmap font for glyphs and text runs. The
+  uses an embedded 16-pixel bitmap font for glyphs and anchored labels. The
   height, glyph-width, and string-width queries use the same metrics as drawing.
 - **UI timer service** — the repeating arm/callback pair every title
   registers during create, pumped on a millisecond frame clock so the
-  guest's own 60-120 ms screen pumps fire at their designed rates
+  guest's own screen pumps fire at their designed rates. Timed trials use
+  the 64-bit elapsed time returned by the platform clock.
 - **Offline startup** — network/pay service queries are answered
   locally so applications reach their menus without retired servers;
   see [docs/Game-Compatibility.md](docs/Game-Compatibility.md)

@@ -285,3 +285,115 @@ fn seven_books_draws_and_advances_the_opening_dialogue() {
         .count();
     assert!(changed > 200, "dialogue text advanced");
 }
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn counter_strike_weapon_sprites_show_the_black_background() {
+    let mut machine = boot("反恐精英", "cs_QVGA_SNOWFISHV2.app");
+    press(&mut machine, 110, SOFT_L);
+    press(&mut machine, 165, OK);
+    advance(&mut machine, 230);
+    let weapons = machine.frame_pixels();
+    assert_eq!(weapons[70 * WIDTH + 53], 0xff00_0008, "behind pistol");
+    assert_ne!(weapons[73 * WIDTH + 52], 0xff00_0000, "pistol sprite");
+}
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn seven_books_map_remains_visible_behind_the_player_sprite() {
+    let mut machine = boot("金庸群侠七书篇", "jyqx_QVGA_SNOWFISHV2.app");
+    press(&mut machine, 60, SOFT_L);
+    for frame in (115..2500).step_by(8) {
+        press(&mut machine, frame, OK);
+    }
+    advance(&mut machine, 2500);
+    let map = machine.frame_pixels();
+    assert_eq!(map[80 * WIDTH + 58], 0xff18_3068, "player sprite");
+    assert_ne!(map[70 * WIDTH + 51], 0xfff8_fcf8, "map behind the player");
+}
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn hundred_floors_keeps_the_first_run_active_at_normal_speed() {
+    let mut machine = boot("是男人就上100层", "men_QVGA_SNOWFISHV2.app");
+    press(&mut machine, 60, SOFT_L);
+    press(&mut machine, 115, SOFT_L);
+    advance(&mut machine, 160);
+    let gameplay = machine.frame_pixels();
+    assert_eq!(gameplay[70 * WIDTH + 53], 0xff68_d4f0, "first-run backdrop");
+    assert_eq!(gameplay[198 * WIDTH + 130], 0xff00_98f0, "player height");
+}
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn tetris_centers_the_title_prompt_above_the_lower_border() {
+    let mut machine = boot("俄罗斯方块", "FangKuai_QVGA_SNOWFISHV2.app");
+    advance(&mut machine, 45);
+    let title = machine.frame_pixels();
+    let ink = (0..WIDTH)
+        .filter(|&x| (206..222).any(|y| title[y * WIDTH + x] == 0xfff8_fcf8))
+        .collect::<Vec<_>>();
+    let center = (ink.first().unwrap() + ink.last().unwrap()) / 2;
+    assert!(
+        center.abs_diff(WIDTH / 2) <= 4,
+        "title prompt center: {center}"
+    );
+}
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn tetris_enters_the_board_and_keeps_the_round_running() {
+    let mut machine = boot("俄罗斯方块", "FangKuai_QVGA_SNOWFISHV2.app");
+    for frame in [60, 115, 170, 225] {
+        press(&mut machine, frame, SOFT_L);
+    }
+    advance(&mut machine, 265);
+    let board = machine.frame_pixels();
+    assert_eq!(board[70 * WIDTH + 53], 0xffa8_c038, "first-level backdrop");
+    advance(&mut machine, 280);
+    let later = machine.frame_pixels();
+    assert_eq!(later[70 * WIDTH + 53], 0xffa8_c038, "round remains active");
+    assert!(
+        (25..125).any(|y| board[y * WIDTH..y * WIDTH + 150] != later[y * WIDTH..y * WIDTH + 150]),
+        "piece advanced during the round"
+    );
+}
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn three_kingdoms_counts_down_in_seconds() {
+    let mut machine = boot("(终身)三国危城无双", "SanguoTD8_QVGA_SNOWFISHV2.app");
+    press(&mut machine, 120, SOFT_L);
+    advance(&mut machine, 200);
+    let red = |pixel: u32| pixel & 0x00ff_ff00 == 0x00e8_4000;
+    let first = machine.frame_pixels();
+    assert!(red(first[30 * WIDTH + 189]), "left stroke of 8 in 298");
+    assert!(first[29 * WIDTH + 193..29 * WIDTH + 209]
+        .iter()
+        .all(|&pixel| pixel == 0xfff8_fcf8));
+
+    advance(&mut machine, 230);
+    let next = machine.frame_pixels();
+    assert!(!red(next[30 * WIDTH + 189]), "left stroke absent in 297");
+    assert!(red(next[30 * WIDTH + 191]), "right stroke of 7 in 297");
+}
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn princess_pool_shows_its_one_minute_trial_countdown() {
+    let mut machine = boot("公主台球2008", "pool2008_QVGA_SNOWFISHV2.app");
+    press(&mut machine, 60, SOFT_L);
+    advance(&mut machine, 100);
+    let green = |pixel: u32| pixel & 0x0000_ff00 > 0x0000_b800;
+    let first = machine.frame_pixels();
+    assert!(green(first[7 * WIDTH + 188]), "left stroke of 9 in 59");
+    assert!(first[6 * WIDTH + 194..6 * WIDTH + 209]
+        .iter()
+        .all(|&pixel| !green(pixel)));
+
+    press(&mut machine, 115, SOFT_L);
+    advance(&mut machine, 180);
+    let next = machine.frame_pixels();
+    assert!(!green(next[7 * WIDTH + 188]), "left stroke absent in 57");
+    assert!(green(next[7 * WIDTH + 192]), "right stroke of 7 in 57");
+}

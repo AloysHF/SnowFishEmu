@@ -85,7 +85,8 @@ Implemented platform slots cover logging (`+0x7C`), guest file I/O over the
 package container and sibling resources (including file length at `+0x6C`,
 with the `__`-prefixed service files backed by an in-memory store), the LZ
 stream decompressor (`+0x108`), the UI timer arms (`+0x0AC`, `+0x500`),
-the synthetic handset IMEI query (`+0x0B0`),
+the 64-bit millisecond clock (`+0x0AC`), the synthetic handset IMEI
+query (`+0x0B0`),
 carrier-billing capability (`+0x4C`), the subscriber-identity lookup shape
 of `+0x524`, and the socket/bearer slots the SDK's HTTP transactions use
 (`+0x0C8`–`+0x0F0`, `+0x568`–`+0x570`). See
@@ -104,11 +105,14 @@ The offline services are enabled by default.
   load supply the state addresses for local checks and tariff requests.
   Checks and tariff requests complete locally with success through the
   registered callback. The boot capability query stays enabled.
-- Builds whose resume handlers reset a screen or pause active play
+- Builds whose resume handlers reset a screen, pause active play, or rearm
+  the active gameplay timer
   receive an initial resume event. The UI timers drive subsequent
   updates. Builds that sample input in timer callbacks receive one
   key press per poll so short taps reach the game before their releases.
   Builds that repaint on resume continue to receive it per frame.
+  Repeated registrations of the same gameplay message share one timer
+  for the SDK handler that stops and rearms it on resume.
 
 The frontends send separate device codes for D-pad directions and
 number keys. Headless replay aliases map to the same direction codes.
@@ -139,6 +143,7 @@ including for the default font. The glyph-width query (`+0x018`) uses
 the renderer's cell widths and the string-width query (`+0x01C`) sums
 them up to the requested length. The SDK's default-font width wrapper
 uses those same metrics, so its own text anchors can position labels.
+The label slot applies its anchor to the measured text extent.
 The renderer allocates full-width cells for CJK punctuation and the
 horizontal ellipsis.
 胭脂戏游龙 uses the metrics to split the opening story into lines and
