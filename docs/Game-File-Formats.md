@@ -112,7 +112,7 @@ executes through the root-table stubs unchanged.
 | `+0x068` | File close |
 | `+0x06C` | Write the open file length to the guest output pointer without moving its cursor |
 | `+0x07C` | Log (format string at r0) |
-| `+0x0AC` | SDK clock in milliseconds and UI timer interception |
+| `+0x0AC` | SDK clock in milliseconds (64-bit result in r0 and r1) and UI timer interception |
 | `+0x0B0` | Handset IMEI query (r0 = 16-byte output buffer, r1 = status word pointer). Writes a synthetic 15-digit ASCII IMEI and a NUL, then sets status to 0. |
 | `+0x108` | LZ decompression |
 | `+0x10C` | GDI reset_clip(obj) to the full framebuffer |
@@ -122,7 +122,7 @@ executes through the root-table stubs unchanged.
 | `+0x140` | GDI rectangle outline(obj, x, y, w, h) with the canvas pen |
 | `+0x148` | GDI glyph(obj, UTF-16 code unit, x, y, anchor) with the canvas pen |
 | `+0x14C` | GDI text run(obj, u16 string, first, count, x, y, flags) |
-| `+0x154` | GDI text(obj, u16 string, x, y, font), using the canvas RGB888 pen |
+| `+0x154` | GDI text(obj, u16 string, x, y, anchor), using the canvas RGB888 pen |
 | `+0x15C` | GDI fill(obj, x, y, w, h) with the canvas pen |
 | `+0x180` | GDI set-color(obj, rgb888) |
 | `+0x184` | GDI clear / pen color |
@@ -163,6 +163,10 @@ Call `+0x10C` or set the rectangle to `(0, 0, 240, 320)` to restore the
 full screen. A guest can draw an individual tile by clipping to its
 destination and offsetting the atlas so the selected tile lines up with the
 clip.
+
+`+0x154` positions the label with the supplied anchor and the renderer's
+text width and height. For example, `0x11` centers a title prompt
+horizontally on the supplied x coordinate.
 
 `+0x4C` is the purchase service's first question: *can this handset bill
 over the carrier channel?* The SDK asks once at boot and every title
@@ -341,7 +345,8 @@ Draw calls take a descriptor at r1:
 Palette mode stores one byte per pixel indexing a 256-entry RGB565
 palette. Palette keys in the range 0–255 select the transparent index,
 including index 0. An out-of-range key such as `0x7fffffff` makes the bitmap
-opaque. Direct mode stores RGB565 words.
+opaque. Direct mode stores RGB565 words and accepts white (`0xffff`) as a
+color key. The out-of-range sentinel also marks an opaque direct bitmap.
 
 ## LZ stream format
 

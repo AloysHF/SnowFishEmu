@@ -414,6 +414,7 @@ pub struct SnowFishMachine {
     timers: Vec<GuestTimer>,
     ui_timers: Vec<UiTimer>,
     ui_clock_ms: u64,
+    deduplicate_ui_timers: bool,
     timer_polled_input: bool,
     /// Persistent contents of the guest-writable service files (the SMS
     /// billing records), keyed by full path.
@@ -524,7 +525,9 @@ impl SnowFishMachine {
         let legacy_check = LegacyCheck::detect(&image);
         let tariff_check = TariffCheck::detect(&image);
         let default_font_width_entry = sdk::default_font_width_entry(&image);
-        let timer_polled_input = legacy_check.is_some() || sdk::has_stateful_resume(&image);
+        let deduplicate_ui_timers = sdk::resume_rearms_ui_timer(&image);
+        let timer_polled_input =
+            legacy_check.is_some() || deduplicate_ui_timers || sdk::has_stateful_resume(&image);
         let app_pump = !timer_polled_input
             && !sdk::resume_pauses_play(&image)
             && std::env::var_os("SF_NO_APP_PUMP").is_none();
@@ -616,6 +619,7 @@ impl SnowFishMachine {
             timers: Vec::new(),
             ui_timers: Vec::new(),
             ui_clock_ms: 0,
+            deduplicate_ui_timers,
             timer_polled_input,
             named_files: std::collections::HashMap::new(),
             // Free-play provisioning and the offline HTTP responder are on
@@ -1367,24 +1371,37 @@ impl SnowFishMachine {
                 // unrelated argument registers live. A BSS pointer is data.
                 let (ctx, period, cb) = (r(0), r(1).max(1), r(2));
                 if !cb.is_multiple_of(4) || !(self.code_base..self.code_end).contains(&cb) {
-                    Some(self.frame_count.wrapping_mul(FRAME_MS) as u32)
+                    let elapsed_ms = self.frame_count.wrapping_mul(FRAME_MS);
+                    // ARM returns the high word of the elapsed time in r1.
+                    self.cpu.reg_set(1, (elapsed_ms >> 32) as u32);
+                    Some(elapsed_ms as u32)
                 } else {
-                    if self.ui_timers.len() >= 8 {
-                        self.ui_timers.remove(0);
-                    }
-                    let handle = self.ui_timers.len() as u32 + 1;
                     let record = self.find_message_record(period).unwrap_or(0);
-                    debug!("[plat] +0xAC record={record:#010x}");
-                    self.ui_timers.push(UiTimer {
-                        period_ms: period,
-                        callback: cb,
-                        context: if record != 0 { record } else { ctx },
-                        due_ms: self.ui_clock_ms + period as u64,
+                    let context = if record == 0 { ctx } else { record };
+                    let existing = self.ui_timers.iter().position(|timer| {
+                        self.deduplicate_ui_timers
+                            && timer.callback == cb
+                            && timer.context == context
+                            && timer.period_ms == period
                     });
-                    debug!(
-                        "[plat] +0xAC arm ctx={ctx:#010x} period={period}ms cb={cb:#010x} -> handle {handle}"
-                    );
-                    Some(handle)
+                    if let Some(index) = existing {
+                        Some(index as u32 + 1)
+                    } else {
+                        if self.ui_timers.len() >= 8 {
+                            self.ui_timers.remove(0);
+                        }
+                        self.ui_timers.push(UiTimer {
+                            period_ms: period,
+                            callback: cb,
+                            context,
+                            due_ms: self.ui_clock_ms + u64::from(period),
+                        });
+                        let handle = self.ui_timers.len() as u32;
+                        debug!(
+                            "[plat] +0xAC arm ctx={ctx:#010x} period={period}ms cb={cb:#010x} -> handle {handle}"
+                        );
+                        Some(handle)
+                    }
                 }
             }
             0x500 => {
@@ -1526,19 +1543,9 @@ impl SnowFishMachine {
                 }
             }
             0x154 => {
-                // text(obj, str u16le, x, y, font) — the font selector is
-                // ignored (single embedded font set).
-                //
-                // The anchor is the raw (x, y) — the reference reads r2/r3
-                // and only slides a label back below the bottom edge. The
-                // SDK's dialog renderer issues one call per line with the
-                // *same* origin and relies on the platform's label cursor:
-                // a call repeating the previous origin draws on the next
-                // row, so its four-line dialog bodies stack instead of
-                // overprinting.
+                // text(obj, str u16le, x, y, anchor)
                 let str_ptr = r(1);
-                let x = r(2) as i32;
-                let y = r(3) as i32;
+                let anchor = self.stack_arg(sp, self.sp_adjust(ret), 1).unwrap_or(0);
                 let mut chars = Vec::with_capacity(64);
                 for i in 0..256u32 {
                     let v = self.mem.read_u16(str_ptr.wrapping_add(i * 2))?;
@@ -1565,6 +1572,7 @@ impl SnowFishMachine {
                 // instead of clipping it away, which is what makes the last
                 // row and the right-hand label readable.
                 let (tw, th) = crate::gdi::Gdi::text_extent(&chars);
+                let (x, y) = Gdi::anchored_origin((r(2) as i32, r(3) as i32), (tw, th), anchor);
                 let x = if x + tw > plat::FB_WIDTH as i32 {
                     (plat::FB_WIDTH as i32 - tw).max(0)
                 } else {
@@ -1590,14 +1598,12 @@ impl SnowFishMachine {
                         .take_while(|&&c| c != 0)
                         .filter_map(|&c| char::from_u32(c as u32))
                         .collect();
-                    let adj = self.sp_adjust(ret);
                     debug!(
-                        "[gdi]+0x{slot:X} text raw=({},{}) @{x},{y}->{dx},{dy} obj={:#010x} c={color:#06x} len={} font={:#x} \"{text}\"",
+                        "[gdi]+0x{slot:X} text raw=({},{}) @{x},{y}->{dx},{dy} obj={:#010x} c={color:#06x} len={} anchor={anchor:#x} \"{text}\"",
                         r(2),
                         r(3),
                         r(0),
-                        chars.len(),
-                        self.stack_arg(sp, adj, 1).unwrap_or(0)
+                        chars.len()
                     );
                 }
             }
@@ -1839,8 +1845,9 @@ impl SnowFishMachine {
             // The loader uses an out-of-range sentinel for opaque bitmaps.
             u8::try_from(key).ok().map(u16::from)
         } else {
-            let key = key as u16;
-            (key != 0 && key != u16::MAX).then_some(key)
+            // Keyed direct bitmaps can use white. Opaque bitmaps use an
+            // out-of-range descriptor value, just as indexed bitmaps do.
+            u16::try_from(key).ok().filter(|&key| key != 0)
         };
         let mut buf = vec![0u8; nbytes as usize];
         if self.mem.read(data, &mut buf).is_err() {
@@ -3293,6 +3300,29 @@ mod tests {
         assert_eq!(&m.frame_pixels()[..3], &[RED, BLUE, RED]);
     }
 
+    #[test]
+    fn rgb565_blit_distinguishes_white_from_the_opaque_sentinel() {
+        let mut machine = SnowFishMachine::load(build_test_image(), &[]).unwrap();
+        let descriptor = HEAP_BASE;
+        let pixels = HEAP_BASE + 0x20;
+        machine.mem.write_u32(descriptor, 2).unwrap();
+        machine.mem.write_u32(descriptor + 4, 1).unwrap();
+        machine.mem.write_u32(descriptor + 16, pixels).unwrap();
+        machine.mem.write_u16(pixels, 0xffff).unwrap();
+        machine.mem.write_u16(pixels + 2, 0xf800).unwrap();
+
+        for (key, expected) in [
+            (0x0000_ffff, [0xff00_0000, RED]),
+            (0x7fff_ffff, [WHITE, RED]),
+        ] {
+            machine.mem.write_u32(descriptor + 8, key).unwrap();
+            machine
+                .draw_bitmap(descriptor, (0, 0), None, (0, 0), 0, 0)
+                .unwrap();
+            assert_eq!(machine.frame_pixels()[..2], expected);
+        }
+    }
+
     /// Dialog bodies are drawn by `+0x14C`, which carries a character range
     /// plus the text origin instead of a pixel pointer. Skipping the slot
     /// paints the dialog frame and leaves the body blank, which is exactly
@@ -3428,6 +3458,20 @@ mod tests {
         assert_eq!(m.mem.read_u32(STACK_TOP - 4).unwrap(), 0, "re-armed");
         m.run_frame(2000).unwrap();
         assert_eq!(m.mem.read_u32(STACK_TOP - 4).unwrap(), 0x1234);
+    }
+
+    #[test]
+    fn ui_clock_returns_both_words_of_elapsed_milliseconds() {
+        let mut machine = SnowFishMachine::load(build_test_image(), &[]).unwrap();
+        for frame_count in [30, u64::from(u32::MAX) / FRAME_MS + 2] {
+            machine.frame_count = frame_count;
+            machine.cpu.reg_set(1, 0xff_0000);
+            machine.cpu.reg_set(2, 0);
+            machine.exec_slot(0xAC, CODE_BASE).unwrap();
+            let low = u64::from(machine.cpu.reg_get(0));
+            let high = u64::from(machine.cpu.reg_get(1));
+            assert_eq!(low | (high << 32), frame_count * FRAME_MS);
+        }
     }
 
     /// Root slot +0x524 is the service lookup. The guests call through the

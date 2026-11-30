@@ -57,10 +57,34 @@ pub(crate) fn has_stateful_resume(image: &SfaImage) -> bool {
             0xe1a0_0004,
             0xe5c6_5c35,
         ],
+        &[
+            0xe1a0_0005,
+            0xe3a0_100e,
+            0xe3e0_2000,
+            0xeb00_0000,
+            0xe1d5_16d8,
+            0xe351_000a,
+        ],
     ];
     HANDLERS
         .iter()
         .any(|handler| has_arm_sequence(image, handler))
+}
+
+/// Recognizes a resume handler that rearms its 100 ms gameplay message.
+pub(crate) fn resume_rearms_ui_timer(image: &SfaImage) -> bool {
+    const HANDLER: &[u32] = &[
+        0xe3a0_e000,
+        0xe59f_c188,
+        0xe59f_3188,
+        0xe1a0_200e,
+        0xe3a0_0050,
+        0xe3a0_1064,
+        0xe5cc_e000,
+        0xe8bd_40f0,
+        0xea00_0000,
+    ];
+    has_arm_sequence(image, HANDLER)
 }
 
 /// Identifies a resume handler that opens the pause menu during active play.
