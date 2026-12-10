@@ -105,21 +105,74 @@ pub(crate) fn resume_pauses_play(image: &SfaImage) -> bool {
 }
 
 fn has_arm_sequence(image: &SfaImage, sequence: &[u32]) -> bool {
+    arm_sequence_offset(image, sequence).is_some()
+}
+
+fn arm_sequence_offset(image: &SfaImage, sequence: &[u32]) -> Option<usize> {
     let code = &image.code[..image.header.code_size as usize];
-    code.windows(sequence.len() * 4).step_by(4).any(|window| {
-        window
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(sequence)
-            .all(|(bytes, &expected)| {
-                let opcode = u32::from_le_bytes(*bytes);
-                match expected {
-                    0xea00_0000 | 0xeb00_0000 | 0x0b00_0000 => opcode & 0xff00_0000 == expected,
-                    _ => opcode == expected,
-                }
+    code.windows(sequence.len() * 4)
+        .step_by(4)
+        .position(|window| {
+            window
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(sequence)
+                .all(|(bytes, &expected)| {
+                    let opcode = u32::from_le_bytes(*bytes);
+                    match expected {
+                        0xea00_0000 | 0xeb00_0000 | 0x0b00_0000 => opcode & 0xff00_0000 == expected,
+                        _ => opcode == expected,
+                    }
+                })
+        })
+        .map(|index| index * 4)
+}
+
+/// Identifies an older back-button poll that expects the menu key code.
+pub(crate) struct ReviveResultBackPoll {
+    compare: u32,
+    state: u32,
+}
+
+impl ReviveResultBackPoll {
+    pub(crate) fn detect(image: &SfaImage) -> Option<Self> {
+        const POLL: [u32; 10] = [
+            0xe52d_e004, // push {lr}
+            0xe59f_304c, // load the state address from the literal pool
+            0xe593_3000, // read the current key code
+            0xe353_0003, // compare with the menu key
+            0xe24d_d004,
+            0x0a00_0008,
+            0xe3a0_c001,
+            0xe3a0_00bf,
+            0xe59f_1034,
+            0xe3a0_2031,
+        ];
+        let offset = arm_sequence_offset(image, &POLL)?;
+        let state = u32::from_le_bytes(
+            image
+                .code
+                .get(offset + 0x58..offset + 0x5c)?
+                .try_into()
+                .ok()?,
+        );
+        let data_start = CODE_BASE + image.header.code_size;
+        let image_end = CODE_BASE + image.header.image_size();
+        (state.is_multiple_of(4) && (data_start..=image_end.checked_sub(0xdc)?).contains(&state))
+            .then_some(Self {
+                compare: CODE_BASE + offset as u32 + 12,
+                state,
             })
-    })
+    }
+
+    pub(crate) fn matches(&self, pc: u32, mem: &GuestMem) -> bool {
+        const RESULT: u32 = 1;
+        const REVIVE: u32 = 11;
+        pc == self.compare
+            && mem.read_u32(self.state + 0xd0).ok() == Some(RESULT)
+            && mem.read_u32(self.state + 0xd8).ok() == Some(REVIVE)
+    }
 }
 
 /// Finds the SDK's font-string-width entry. The SDK returns before calling

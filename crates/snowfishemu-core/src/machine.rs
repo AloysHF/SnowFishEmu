@@ -13,7 +13,7 @@ use crate::gdi::Gdi;
 use crate::lz;
 use crate::mem::GuestMem;
 use crate::plat::{self, APP_RECORD_ADDR};
-use crate::sdk::{self, LegacyCheck, TariffCheck};
+use crate::sdk::{self, LegacyCheck, ReviveResultBackPoll, TariffCheck};
 use crate::sfa::{ResourcePack, SfaImage};
 use log::{debug, info, warn};
 use thiserror::Error;
@@ -380,6 +380,7 @@ pub struct SnowFishMachine {
     code_base: u32,
     legacy_check: Option<LegacyCheck>,
     tariff_check: Option<TariffCheck>,
+    revive_result_back_poll: Option<ReviveResultBackPoll>,
     default_font_width_entry: Option<u32>,
     code_end: u32,
     image_end: u32,
@@ -524,6 +525,7 @@ impl SnowFishMachine {
         let image = SfaImage::parse(&container)?;
         let legacy_check = LegacyCheck::detect(&image);
         let tariff_check = TariffCheck::detect(&image);
+        let revive_result_back_poll = ReviveResultBackPoll::detect(&image);
         let default_font_width_entry = sdk::default_font_width_entry(&image);
         let deduplicate_ui_timers = sdk::resume_rearms_ui_timer(&image);
         let timer_polled_input =
@@ -597,6 +599,7 @@ impl SnowFishMachine {
             code_base: CODE_BASE,
             legacy_check,
             tariff_check,
+            revive_result_back_poll,
             default_font_width_entry,
             code_end: CODE_BASE + image.header.code_size,
             image_end: CODE_BASE + image_size,
@@ -854,6 +857,15 @@ impl SnowFishMachine {
             } else {
                 pc & !3
             };
+            if self
+                .revive_result_back_poll
+                .as_ref()
+                .is_some_and(|poll| poll.matches(aligned, &self.mem))
+                && self.cpu.reg_get(3) == u32::from(KEY_MAP[25])
+            {
+                // Accept the right soft key at the revive result's menu-key check.
+                self.cpu.reg_set(3, u32::from(KEY_MAP[11]));
+            }
             if Some(aligned) == self.default_font_width_entry && self.cpu.reg_get(0) == 0 {
                 let width = self.measure_text(self.cpu.reg_get(1), u32::MAX);
                 let lr = self.cpu.reg_get(armv4t_emu::reg::LR);

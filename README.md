@@ -137,6 +137,9 @@ opt-outs.
 In 三国危城无双, press **Z** through the tutorial. When the battlefield
 shows round 0, press **H** to start the first enemy wave.
 
+In 反恐精英, confirm the revive prompt and use the right soft key (**X**
+in the standalone window) on the result screen to return to the mission.
+
 In the supported 永恒魔塔 QVGA build, press **Z** at the centered music
 prompt to reach the title screen. The title logo and selected menu
 option are centered. When the trial expires, the game's original

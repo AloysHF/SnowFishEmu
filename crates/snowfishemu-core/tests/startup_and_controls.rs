@@ -161,6 +161,66 @@ fn counter_strike_leaves_the_audio_prompt_and_opens_weapon_selection() {
 
 #[test]
 #[ignore = "requires the local title packages (set SF_GAME_DIR)"]
+fn counter_strike_right_soft_key_resumes_play_after_revive() {
+    const GAME_STATE: u32 = 0x12_9624;
+    let mut machine = boot("反恐精英", "cs_QVGA_SNOWFISHV2.app");
+    for (frame, key) in [
+        (110, SOFT_L),
+        (165, OK),
+        (230, OK),
+        (280, SOFT_L),
+        (350, SOFT_L),
+    ] {
+        press(&mut machine, frame, key);
+    }
+    advance(&mut machine, 500);
+    assert_eq!(
+        machine.mem.read_u32(GAME_STATE + 0xd0).unwrap(),
+        11,
+        "revive question"
+    );
+    assert_eq!(
+        machine.mem.read_u32(GAME_STATE + 0xc4).unwrap(),
+        0,
+        "player died in the mission"
+    );
+
+    press(&mut machine, 510, SOFT_L);
+    advance(&mut machine, 530);
+    assert_eq!(
+        machine.mem.read_u32(GAME_STATE + 0xd0).unwrap(),
+        1,
+        "revive result"
+    );
+    assert_eq!(
+        machine.mem.read_u32(GAME_STATE + 0xc4).unwrap(),
+        120,
+        "restored health"
+    );
+
+    press(&mut machine, 535, SOFT_R);
+    advance(&mut machine, 550);
+    assert_eq!(
+        machine.mem.read_u32(GAME_STATE + 0x10).unwrap(),
+        6,
+        "return to the mission"
+    );
+    assert!(
+        color_count(&machine.frame_pixels()) > 1_000,
+        "mission scenery"
+    );
+
+    let aim_x = machine.mem.read_u32(GAME_STATE + 0x48).unwrap();
+    press(&mut machine, 565, 6);
+    advance(&mut machine, 585);
+    assert!(
+        machine.mem.read_u32(GAME_STATE + 0x48).unwrap() > aim_x,
+        "aim responds after revive"
+    );
+}
+
+#[test]
+#[ignore = "requires the local title packages (set SF_GAME_DIR)"]
 fn thunder_fighter_starts_the_level_and_responds_to_left() {
     let run = |move_left| {
         let mut machine = boot("雷电战机", "ldzj_QVGA_SNOWFISHV2.app");

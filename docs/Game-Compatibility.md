@@ -66,7 +66,7 @@ keys 10, 10, 5, 5, 10 and 5.
 | 斗地主3人 | `LanderPoker3` | <img src="images/斗地主3人.png" width="120" alt="斗地主3人"> | Character selection after the title transition completes. |
 | 夺宝奇兵 | `dbqb` | <img src="images/夺宝奇兵.png" width="120" alt="夺宝奇兵"> | Title |
 | 俄罗斯方块 | `FangKuai` | <img src="images/俄罗斯方块.png" width="120" alt="俄罗斯方块"> | The title prompt is centered. Four left soft-key presses reach a running first level with falling pieces. |
-| 反恐精英 | `cs` | <img src="images/反恐精英.png" width="120" alt="反恐精英"> | Start Game opens weapon selection after confirming audio. The weapon icons reveal the dark menu behind them. |
+| 反恐精英 | `cs` | <img src="images/反恐精英.png" width="120" alt="反恐精英"> | Start Game opens weapon selection after confirming audio. The weapon icons reveal the dark menu behind them. Confirming a revive and dismissing the result with the right soft key resumes the mission. |
 | 公主台球2008 | `pool2008` | <img src="images/公主台球2008.png" width="120" alt="公主台球2008"> | The original one-minute trial counts down in seconds. Confirming the trial and audio prompts leads to character selection. |
 | 观音求签 | `gyqq` | <img src="images/观音求签.png" width="120" alt="观音求签"> | Audio prompt |
 | 黑白棋 | `trunk2` | <img src="images/黑白棋.png" width="120" alt="黑白棋"> | Trial prompt |
@@ -169,6 +169,18 @@ game's continue callback, and moves the paddle before serving again.
 sfa_headless <game.app> --frames 247 --no-keys \
   --press 30:5 --press 60:5 --press 90:5 --press 120:5 --press 150:5 \
   --press 213:6 --press 240:5
+```
+
+### Counter-Strike (反恐精英)
+
+The first chapter's death prompt offers an offline revive. Confirm with
+the left soft key, then use the right soft key on the **发送成功！** result
+to continue in the same mission with restored health.
+
+```sh
+sfa_headless <game.app> --frames 585 --press 110:10 --press 165:5 \
+  --press 230:5 --press 280:10 --press 350:10 --press 510:10 \
+  --press 535:25 --press 565:6
 ```
 
 ### Three Kingdoms (三国危城无双)

@@ -88,6 +88,9 @@ keyboard-to-RetroPad and hotkey bindings.
 Keyboard and RetroPad combine as a logical OR per key, so either device can
 hold a key at any time.
 
+In 反恐精英, dismiss the revive result with the right soft key (**X** on
+the keyboard or **Y** / **R** on RetroPad) to return to the mission.
+
 ## RetroPad Button Mapping
 
 The guest keys include directions, OK (confirm), the two soft keys, Menu,
