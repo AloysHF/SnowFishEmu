@@ -80,12 +80,13 @@ mod keys {
     pub const OK: u8 = 5;
     pub const SOFT_L: u8 = 10;
     pub const MENU: u8 = 11;
+    pub const HASH: u8 = 18;
     pub const SOFT_R: u8 = 25;
 }
 
 /// The guest key indices the libretro input mapping can press, in a fixed
 /// order so the pad and keyboard mappings can be merged per index.
-const MAPPED_KEYS: [u8; 17] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 25];
+const MAPPED_KEYS: [u8; 18] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 18, 25];
 
 /// Maps a digit (0-9) onto its guest key index: digits 1-9 are indices 0-8
 /// and digit 0 is index 9, matching the standalone frontend's keypad.
@@ -480,7 +481,7 @@ pub extern "C" fn retro_run() {
     })
 }
 
-fn input_descriptors() -> [retro_input_descriptor; 14] {
+fn input_descriptors() -> [retro_input_descriptor; 15] {
     [
         retro_input_descriptor {
             port: 0,
@@ -565,6 +566,13 @@ fn input_descriptors() -> [retro_input_descriptor; 14] {
             index: 0,
             id: RETRO_DEVICE_ID_JOYPAD_L2,
             description: c"Menu".as_ptr(),
+        },
+        retro_input_descriptor {
+            port: 0,
+            device: RETRO_DEVICE_JOYPAD,
+            index: 0,
+            id: RETRO_DEVICE_ID_JOYPAD_R2,
+            description: c"Phone # Key".as_ptr(),
         },
         retro_input_descriptor {
             port: 0,
@@ -728,6 +736,7 @@ fn retro_pad_key_states(
                 keys::SOFT_L => soft_left,
                 keys::SOFT_R => soft_right,
                 keys::MENU => is_pressed(RETRO_DEVICE_ID_JOYPAD_L2),
+                keys::HASH => is_pressed(RETRO_DEVICE_ID_JOYPAD_R2),
                 _ => false,
             };
             (index, pressed)
@@ -739,7 +748,8 @@ fn retro_pad_key_states(
 ///
 /// The layout mirrors the standalone frontend's key map one-to-one so the
 /// same physical keys drive the same guest keys in both frontends: digits
-/// 1-9/0, the arrow keys, Enter, Z/X for the soft keys and M for the menu.
+/// 1-9/0, the arrow keys, Enter, Z/X for the soft keys, M for the menu,
+/// and H for the phone keypad #.
 /// Direction keys have their own indices. OK shares its index with digit 6.
 fn keyboard_key_states(is_pressed: impl Fn(u32) -> bool) -> Vec<(u8, bool)> {
     let digit = |d: u32| is_pressed(RETROK_0 + d);
@@ -760,6 +770,7 @@ fn keyboard_key_states(is_pressed: impl Fn(u32) -> bool) -> Vec<(u8, bool)> {
                 keys::SOFT_L => is_pressed(RETROK_z),
                 keys::SOFT_R => is_pressed(RETROK_x),
                 keys::MENU => is_pressed(RETROK_m),
+                keys::HASH => is_pressed(RETROK_h),
                 keys::UP => is_pressed(RETROK_UP),
                 keys::DOWN => is_pressed(RETROK_DOWN),
                 keys::LEFT => is_pressed(RETROK_LEFT),
@@ -945,7 +956,8 @@ mod tests {
 
     static LAST_VIDEO: Mutex<Option<VideoFrame>> = Mutex::new(None);
     static AUDIO_FRAMES: Mutex<usize> = Mutex::new(0);
-    /// Serializes the real-content tests: the libretro core is a process-wide
+    static INPUT: Mutex<Option<(u32, u32)>> = Mutex::new(None);
+    /// Serializes lifecycle tests: the libretro core is a process-wide
     /// singleton, so concurrent content loads would clobber each other.
     static CONTENT_LOCK: Mutex<()> = Mutex::new(());
     /// Raw pointer most recently handed to the test video callback, for the
@@ -983,8 +995,8 @@ mod tests {
 
     unsafe extern "C" fn test_input_poll() {}
 
-    unsafe extern "C" fn test_input_state(_port: u32, _device: u32, _index: u32, _id: u32) -> i16 {
-        0
+    unsafe extern "C" fn test_input_state(port: u32, device: u32, index: u32, id: u32) -> i16 {
+        i16::from(port == 0 && index == 0 && *INPUT.lock().unwrap() == Some((device, id)))
     }
 
     unsafe extern "C" fn test_audio_batch(data: *const i16, frames: usize) -> usize {
@@ -1055,7 +1067,7 @@ mod tests {
     #[test]
     fn input_descriptors_cover_retropad_mapping() {
         let descriptors = input_descriptors();
-        let ids: Vec<u32> = descriptors[..12]
+        let ids: Vec<u32> = descriptors[..13]
             .iter()
             .map(|descriptor| descriptor.id)
             .collect();
@@ -1074,15 +1086,16 @@ mod tests {
                 RETRO_DEVICE_ID_JOYPAD_L,
                 RETRO_DEVICE_ID_JOYPAD_R,
                 RETRO_DEVICE_ID_JOYPAD_L2,
+                RETRO_DEVICE_ID_JOYPAD_R2,
             ]
         );
-        assert_eq!(descriptors[12].id, RETRO_DEVICE_ID_JOYPAD_SELECT);
-        assert!(!descriptors[12].description.is_null());
-        assert!(descriptors[13].description.is_null());
+        assert_eq!(descriptors[13].id, RETRO_DEVICE_ID_JOYPAD_SELECT);
+        assert!(!descriptors[13].description.is_null());
+        assert!(descriptors[14].description.is_null());
     }
 
     /// The shared RetroPad layout must reach every non-digit guest key:
-    /// soft keys, confirm, menu, and the D-pad.
+    /// soft keys, confirm, menu, #, and the D-pad.
     #[test]
     fn retro_pad_mapping_reaches_every_non_digit_guest_key() {
         let zero = |_index: u32, _id: u32| 0;
@@ -1100,6 +1113,7 @@ mod tests {
             RETRO_DEVICE_ID_JOYPAD_L,
             RETRO_DEVICE_ID_JOYPAD_R,
             RETRO_DEVICE_ID_JOYPAD_L2,
+            RETRO_DEVICE_ID_JOYPAD_R2,
         ] {
             let states = retro_pad_key_states(|id| id == button, zero);
             for (key, pressed) in states {
@@ -1119,6 +1133,7 @@ mod tests {
                 keys::SOFT_L,
                 keys::SOFT_R,
                 keys::MENU,
+                keys::HASH,
             ]
             .into_iter()
             .collect()
@@ -1150,6 +1165,7 @@ mod tests {
             (RETRO_DEVICE_ID_JOYPAD_Y, keys::SOFT_R),
             (RETRO_DEVICE_ID_JOYPAD_R, keys::SOFT_R),
             (RETRO_DEVICE_ID_JOYPAD_L2, keys::MENU),
+            (RETRO_DEVICE_ID_JOYPAD_R2, keys::HASH),
         ] {
             let states = retro_pad_key_states(|id| id == button, |_index, _id| 0);
             assert_eq!(
@@ -1233,6 +1249,7 @@ mod tests {
             RETROK_z,
             RETROK_x,
             RETROK_m,
+            RETROK_h,
             RETROK_UP,
             RETROK_DOWN,
             RETROK_LEFT,
@@ -1275,6 +1292,7 @@ mod tests {
             (RETROK_z, keys::SOFT_L),
             (RETROK_x, keys::SOFT_R),
             (RETROK_m, keys::MENU),
+            (RETROK_h, keys::HASH),
             (RETROK_UP, keys::UP),
             (RETROK_DOWN, keys::DOWN),
             (RETROK_LEFT, keys::LEFT),
@@ -1384,6 +1402,7 @@ mod tests {
 
     #[test]
     fn load_game_rejects_null_and_missing_paths() {
+        let _content_lock = CONTENT_LOCK.lock().unwrap();
         retro_set_environment(test_environment);
         assert!(!retro_load_game(ptr::null()));
 
@@ -1402,6 +1421,7 @@ mod tests {
 
     #[test]
     fn lifecycle_without_content_is_safe() {
+        let _content_lock = CONTENT_LOCK.lock().unwrap();
         retro_set_environment(test_environment);
         retro_set_video_refresh(test_video_refresh);
         retro_set_input_poll(test_input_poll);
@@ -1568,6 +1588,75 @@ mod tests {
 
         retro_unload_game();
         retro_deinit();
+    }
+
+    #[test]
+    #[ignore = "requires the QVGA Three Kingdoms package and its sibling resources (set SF_SANGUO_TD8_APP)"]
+    fn three_kingdoms_starts_the_first_enemy_wave_from_keyboard_and_pad() {
+        let _content_lock = CONTENT_LOCK.lock().unwrap();
+        let path = std::env::var("SF_SANGUO_TD8_APP").expect("set SF_SANGUO_TD8_APP");
+        let path = CString::new(path).unwrap();
+        let info = retro_game_info {
+            path: path.as_ptr(),
+            data: ptr::null(),
+            size: 0,
+            meta: ptr::null(),
+        };
+        retro_set_environment(test_environment);
+        retro_set_video_refresh(test_video_refresh);
+        retro_set_input_poll(test_input_poll);
+        retro_set_input_state(test_input_state);
+        retro_init();
+
+        let enemy_pixels = |rows: std::ops::Range<usize>| {
+            let last = LAST_VIDEO.lock().unwrap();
+            let (_, _, pitch, pixels) = last.as_ref().expect("video was not submitted");
+            rows.flat_map(|y| {
+                let road = &pixels[y * pitch + 98 * 4..y * pitch + 126 * 4];
+                road.as_chunks::<4>().0
+            })
+            .filter(|&&pixel| pixel == 0xfff8_9028u32.to_ne_bytes())
+            .count()
+        };
+        let wave_inputs = [
+            (RETRO_DEVICE_KEYBOARD, RETROK_h),
+            (RETRO_DEVICE_JOYPAD, RETRO_DEVICE_ID_JOYPAD_R2),
+        ];
+        let observations = wave_inputs.map(|wave_input| {
+            assert!(retro_load_game(&info));
+            let confirms = [120, 300, 350, 400, 450, 500, 555, 605, 655, 705, 755, 805];
+            let advance = |frames: std::ops::Range<u32>| {
+                for frame in frames {
+                    *INPUT.lock().unwrap() = if confirms.contains(&frame) {
+                        Some((RETRO_DEVICE_KEYBOARD, RETROK_z))
+                    } else {
+                        (frame == 830).then_some(wave_input)
+                    };
+                    for _ in 0..PACING_FPS / GUEST_TICK_RATE {
+                        retro_run();
+                    }
+                }
+            };
+            advance(0..830);
+            let before = enemy_pixels(109..205);
+            advance(830..875);
+            let gate = enemy_pixels(109..155);
+            let road_before = enemy_pixels(170..205);
+            advance(875..930);
+            let road_after = enemy_pixels(170..205);
+            retro_unload_game();
+            [before, gate, road_before, road_after]
+        });
+        retro_deinit();
+
+        for (input, [before, gate, road_before, road_after]) in
+            wave_inputs.into_iter().zip(observations)
+        {
+            assert_eq!(before, 0, "empty road before input {input:?}");
+            assert!(gate > 20, "enemies leave the gate after input {input:?}");
+            assert_eq!(road_before, 0, "enemies have yet to reach the lower road");
+            assert!(road_after > 20, "enemies advance down the road");
+        }
     }
 
     /// RetroArch's menu path re-reads the submitted frame buffer after

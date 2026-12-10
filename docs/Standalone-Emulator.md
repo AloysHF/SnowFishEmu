@@ -102,6 +102,7 @@ notes.
 | Right soft key | `X` |
 | Menu | `M` |
 | Numeric keypad | `1`–`9`, `0` |
+| Phone keypad `#` | `H` |
 | Exit | Escape |
 
 On this phone the arrow directions share keys with digits 3/5/7/9 and OK

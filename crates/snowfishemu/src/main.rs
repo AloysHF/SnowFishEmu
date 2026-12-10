@@ -23,6 +23,7 @@ mod keys {
     pub const RIGHT: u8 = 16;
     pub const SOFT_L: u8 = 10;
     pub const MENU: u8 = 11;
+    pub const HASH: u8 = 18;
     pub const SOFT_R: u8 = 25;
     pub const OK: u8 = 5;
 }
@@ -167,7 +168,7 @@ fn main() -> Result<()> {
     let mut audio_output = StandaloneAudio::try_new();
     let mut frame_start = std::time::Instant::now();
     while window.is_open() && !window.is_key_down(minifb::Key::Escape) {
-        pump_keys(&mut window, &mut machine)?;
+        pump_keys(|key| window.is_key_down(key), &mut machine)?;
 
         machine.run_frame(args.instruction_limit)?;
         if let Some(audio) = &mut audio_output {
@@ -323,7 +324,10 @@ thread_local! {
 }
 
 /// Sends press/release edges for the mapped keys.
-fn pump_keys(window: &mut minifb::Window, machine: &mut SnowFishMachine) -> Result<()> {
+fn pump_keys(
+    is_key_down: impl Fn(minifb::Key) -> bool,
+    machine: &mut SnowFishMachine,
+) -> Result<()> {
     const MAP: &[(minifb::Key, u8)] = &[
         (minifb::Key::Up, keys::UP),
         (minifb::Key::Down, keys::DOWN),
@@ -333,6 +337,7 @@ fn pump_keys(window: &mut minifb::Window, machine: &mut SnowFishMachine) -> Resu
         (minifb::Key::Z, keys::SOFT_L),
         (minifb::Key::X, keys::SOFT_R),
         (minifb::Key::M, keys::MENU),
+        (minifb::Key::H, keys::HASH),
         (minifb::Key::Key1, 0),
         (minifb::Key::Key2, 1),
         (minifb::Key::Key3, 2),
@@ -345,7 +350,7 @@ fn pump_keys(window: &mut minifb::Window, machine: &mut SnowFishMachine) -> Resu
         (minifb::Key::Key0, 9),
     ];
     for (key, index) in MAP {
-        let down = window.is_key_down(*key);
+        let down = is_key_down(*key);
         let was = KEY_STATE.with(|s| s.borrow().get(key).copied().unwrap_or(false));
         if down != was {
             machine.set_phone_key(*index, down)?;
@@ -464,6 +469,54 @@ mod tests {
         assert_eq!(presses[0].frame, 30);
         assert_eq!(presses[0].key, 10);
         assert_eq!(presses[1].key, 5);
+    }
+
+    #[test]
+    #[ignore = "requires the QVGA Three Kingdoms package and its sibling resources (set SF_SANGUO_TD8_APP)"]
+    fn three_kingdoms_h_starts_the_first_enemy_wave() {
+        let app =
+            PathBuf::from(std::env::var_os("SF_SANGUO_TD8_APP").expect("set SF_SANGUO_TD8_APP"));
+        let resources = discover_res_containers(&app).unwrap();
+        let mut machine = SnowFishMachine::load(std::fs::read(app).unwrap(), &resources).unwrap();
+        machine.boot(DEFAULT_INSTRUCTION_LIMIT).unwrap();
+
+        let confirms = [120, 300, 350, 400, 450, 500, 555, 605, 655, 705, 755, 805];
+        let replay_to = |machine: &mut SnowFishMachine, end| {
+            while machine.frame_count() < end {
+                let frame = machine.frame_count();
+                pump_keys(
+                    |key| match key {
+                        minifb::Key::Z => confirms.contains(&frame),
+                        minifb::Key::H => frame == 830,
+                        _ => false,
+                    },
+                    machine,
+                )
+                .unwrap();
+                machine.run_frame(DEFAULT_INSTRUCTION_LIMIT).unwrap();
+            }
+        };
+        let enemy_pixels = |frame: &[u32], rows: std::ops::Range<usize>| {
+            let width = FB_WIDTH as usize;
+            rows.flat_map(|y| &frame[y * width + 98..y * width + 126])
+                .filter(|&&pixel| pixel == 0xfff8_9028)
+                .count()
+        };
+
+        replay_to(&mut machine, 830);
+        assert_eq!(enemy_pixels(&machine.frame_pixels(), 109..205), 0);
+        replay_to(&mut machine, 875);
+        let first_wave = machine.frame_pixels();
+        assert!(
+            enemy_pixels(&first_wave, 109..155) > 20,
+            "enemies leave the gate"
+        );
+        assert_eq!(enemy_pixels(&first_wave, 170..205), 0);
+        replay_to(&mut machine, 930);
+        assert!(
+            enemy_pixels(&machine.frame_pixels(), 170..205) > 20,
+            "enemies advance down the road"
+        );
     }
 
     #[test]

@@ -132,6 +132,10 @@ opt-outs.
 | Z | Left soft key |
 | X | Right soft key |
 | M | Menu |
+| H | Phone keypad `#` |
+
+In 三国危城无双, press **Z** through the tutorial. When the battlefield
+shows round 0, press **H** to start the first enemy wave.
 
 In the supported 永恒魔塔 QVGA build, press **Z** at the centered music
 prompt to reach the title screen. The title logo and selected menu
@@ -289,6 +293,7 @@ RetroPad controls (in addition to the keyboard controls above):
 | A / B / Start | OK |
 | X / L | Left soft key |
 | Y / R | Right soft key |
+| R2 | Phone keypad `#` |
 | Select (hold) + D-pad | Number layer: digits 1-4 |
 | Select (hold) + A / B / X / Y | Number layer: digits 5-8 |
 | Select (hold) + Start | Number layer: digit 9 |

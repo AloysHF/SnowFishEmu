@@ -134,6 +134,7 @@ EmulatorJS maps its RetroPad to the core's phone-keypad layout:
 | A / B / Start | OK |
 | X / L | Left soft key |
 | Y / R | Right soft key |
+| R2 | Phone keypad `#` |
 | Select (hold) + directions/face/Start | Number layer: digits 0-9 |
 
 The default EmulatorJS keyboard bindings drive the same layout: the arrow
