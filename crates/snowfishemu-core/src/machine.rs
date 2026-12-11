@@ -415,7 +415,7 @@ pub struct SnowFishMachine {
     timers: Vec<GuestTimer>,
     ui_timers: Vec<UiTimer>,
     ui_clock_ms: u64,
-    deduplicate_ui_timers: bool,
+    timer_driven_ui: bool,
     timer_polled_input: bool,
     /// Persistent contents of the guest-writable service files (the SMS
     /// billing records), keyed by full path.
@@ -527,9 +527,9 @@ impl SnowFishMachine {
         let tariff_check = TariffCheck::detect(&image);
         let revive_result_back_poll = ReviveResultBackPoll::detect(&image);
         let default_font_width_entry = sdk::default_font_width_entry(&image);
-        let deduplicate_ui_timers = sdk::resume_rearms_ui_timer(&image);
+        let timer_driven_ui = sdk::resume_rearms_ui_timer(&image);
         let timer_polled_input =
-            legacy_check.is_some() || deduplicate_ui_timers || sdk::has_stateful_resume(&image);
+            legacy_check.is_some() || timer_driven_ui || sdk::has_stateful_resume(&image);
         let app_pump = !timer_polled_input
             && !sdk::resume_pauses_play(&image)
             && std::env::var_os("SF_NO_APP_PUMP").is_none();
@@ -622,7 +622,7 @@ impl SnowFishMachine {
             timers: Vec::new(),
             ui_timers: Vec::new(),
             ui_clock_ms: 0,
-            deduplicate_ui_timers,
+            timer_driven_ui,
             timer_polled_input,
             named_files: std::collections::HashMap::new(),
             // Free-play provisioning and the offline HTTP responder are on
@@ -1383,7 +1383,7 @@ impl SnowFishMachine {
                 // unrelated argument registers live. A BSS pointer is data.
                 let (ctx, period, cb) = (r(0), r(1).max(1), r(2));
                 if !cb.is_multiple_of(4) || !(self.code_base..self.code_end).contains(&cb) {
-                    let elapsed_ms = self.frame_count.wrapping_mul(FRAME_MS);
+                    let elapsed_ms = self.frame_count.wrapping_mul(self.ui_frame_ms());
                     // ARM returns the high word of the elapsed time in r1.
                     self.cpu.reg_set(1, (elapsed_ms >> 32) as u32);
                     Some(elapsed_ms as u32)
@@ -1391,7 +1391,7 @@ impl SnowFishMachine {
                     let record = self.find_message_record(period).unwrap_or(0);
                     let context = if record == 0 { ctx } else { record };
                     let existing = self.ui_timers.iter().position(|timer| {
-                        self.deduplicate_ui_timers
+                        self.timer_driven_ui
                             && timer.callback == cb
                             && timer.context == context
                             && timer.period_ms == period
@@ -2490,6 +2490,15 @@ impl SnowFishMachine {
         None
     }
 
+    fn ui_frame_ms(&self) -> u64 {
+        if self.timer_driven_ui {
+            // Both frontends advance the guest at 20 Hz.
+            50
+        } else {
+            FRAME_MS
+        }
+    }
+
     /// Fires every UI timer (+0xAC) whose period has elapsed, then advances
     /// the emulated clock by one frame.
     ///
@@ -2497,11 +2506,7 @@ impl SnowFishMachine {
     /// caller-visible top, LR parked on the stop sentinel) and returns into
     /// the frame loop, so it can freely reuse the guest stack.
     fn fire_ui_timers(&mut self, budget: u64) -> Result<(), MachineError> {
-        if self.ui_timers.is_empty() {
-            self.ui_clock_ms += FRAME_MS;
-            return Ok(());
-        }
-        let now = self.ui_clock_ms + FRAME_MS;
+        let now = self.ui_clock_ms + self.ui_frame_ms();
         self.ui_clock_ms = now;
         // Iterate by index: the callback may arm or drop timers of its own.
         let mut i = 0;
@@ -2652,7 +2657,7 @@ impl SnowFishMachine {
             || self
                 .ui_timers
                 .iter()
-                .any(|timer| timer.due_ms <= self.ui_clock_ms + FRAME_MS)
+                .any(|timer| timer.due_ms <= self.ui_clock_ms + self.ui_frame_ms())
         {
             self.pump_events(budget, poll_keys)?;
         }
@@ -2676,11 +2681,12 @@ impl SnowFishMachine {
             self.mem.suppress_active = true;
         }
         self.fire_ui_timers(budget)?;
-        // The platform also delivers a bare frame tick. The corpus' own
-        // pumps gate their selector-10 work on the message id the SDK
-        // registered (3, or 1 for the older builds), so this call is what
-        // the titles that read the tick directly use, not the main path.
-        self.app_call(10, 0, budget)?;
+        // Deliver a bare tick for builds that handle it separately. The
+        // timer-driven handler runs the same UI step for every selector 10
+        // message, so its registered timer already supplies that step.
+        if !self.timer_driven_ui || self.ui_timers.is_empty() {
+            self.app_call(10, 0, budget)?;
+        }
         if !self.mem.suppress.is_empty() {
             self.mem.suppress_active = false;
         }

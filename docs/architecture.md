@@ -111,8 +111,10 @@ The offline services are enabled by default.
   updates. Builds that sample input in timer callbacks receive one
   key press per poll so short taps reach the game before their releases.
   Builds that repaint on resume continue to receive it per frame.
-  Repeated registrations of the same gameplay message share one timer
-  for the SDK handler that stops and rearms it on resume.
+  The SDK handler that rearms its gameplay timer on resume processes both
+  timer messages and generic selector 10 messages as gameplay updates.
+  Its registered timer supplies the gameplay step on the frontends' 20 Hz
+  clock. Repeated registrations of the same message share one timer.
 
 The frontends send separate device codes for D-pad directions and
 number keys. Headless replay aliases map to the same direction codes.

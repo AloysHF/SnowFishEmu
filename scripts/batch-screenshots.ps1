@@ -120,8 +120,8 @@ $recipes = @{
         Press  = @("60:10") + @(0..297 | ForEach-Object { "$((115 + 8 * $_)):5" })
     }
     "men_QVGA_SNOWFISHV2" = @{
-        Frames = 180
-        Press  = @("60:10", "115:10")
+        Frames = 248
+        Press  = @("60:10", "115:10", "236:6")
     }
     "FangKuai_QVGA_SNOWFISHV2" = @{
         Frames = 265

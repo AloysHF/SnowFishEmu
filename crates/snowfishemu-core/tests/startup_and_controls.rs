@@ -7,6 +7,7 @@ use snowfishemu_core::{res::sibling_res_candidates, SnowFishMachine};
 const BUDGET: u64 = 200_000_000;
 const WIDTH: usize = 240;
 const LEFT: u8 = 4;
+const RIGHT: u8 = 6;
 const DOWN: u8 = 14;
 const OK: u8 = 5;
 const SOFT_L: u8 = 10;
@@ -374,14 +375,48 @@ fn seven_books_map_remains_visible_behind_the_player_sprite() {
 
 #[test]
 #[ignore = "requires the local title packages (set SF_GAME_DIR)"]
-fn hundred_floors_keeps_the_first_run_active_at_normal_speed() {
+fn hundred_floors_rises_falls_and_bounces_on_a_spring_at_timer_speed() {
+    const SCENE: u32 = 0x12_c9e8;
+    const PLAYER_X: u32 = 0x12_d3e4;
+    const PLAYER_Y: u32 = PLAYER_X + 2;
+    const VERTICAL_SPEED: u32 = 0x12_d3c0;
     let mut machine = boot("是男人就上100层", "men_QVGA_SNOWFISHV2.app");
     press(&mut machine, 60, SOFT_L);
     press(&mut machine, 115, SOFT_L);
-    advance(&mut machine, 160);
-    let gameplay = machine.frame_pixels();
-    assert_eq!(gameplay[70 * WIDTH + 53], 0xff68_d4f0, "first-run backdrop");
-    assert_eq!(gameplay[198 * WIDTH + 130], 0xff00_98f0, "player height");
+
+    let y = |machine: &SnowFishMachine| machine.mem.read_u16(PLAYER_Y).unwrap();
+    let speed = |machine: &SnowFishMachine| {
+        let high = u64::from(machine.mem.read_u32(VERTICAL_SPEED).unwrap());
+        let low = u64::from(machine.mem.read_u32(VERTICAL_SPEED + 4).unwrap());
+        f64::from_bits(high << 32 | low)
+    };
+    advance(&mut machine, 216);
+    assert_eq!(machine.mem.read_u32(SCENE).unwrap(), 2, "first run");
+    let start_y = y(&machine);
+    assert_eq!(speed(&machine), 30.0, "opening launch speed");
+    advance(&mut machine, 217);
+    assert_eq!(y(&machine), start_y, "no movement between timer polls");
+    advance(&mut machine, 218);
+    assert!(y(&machine) < start_y, "opening launch raises the player");
+
+    advance(&mut machine, 236);
+    let apex = y(&machine);
+    assert_eq!(speed(&machine), 0.0, "opening launch reaches its apex");
+    press(&mut machine, 236, RIGHT);
+    advance(&mut machine, 242);
+    assert!(
+        y(&machine) > apex && speed(&machine) < 0.0,
+        "player falls toward the spring"
+    );
+    assert!(
+        machine.mem.read_u16(PLAYER_X).unwrap() > 120,
+        "player steers right"
+    );
+    advance(&mut machine, 244);
+    let spring_y = y(&machine);
+    assert_eq!(speed(&machine), 70.0, "the spring boosts upward speed");
+    advance(&mut machine, 246);
+    assert!(y(&machine) < spring_y, "the bounce raises the player again");
 }
 
 #[test]

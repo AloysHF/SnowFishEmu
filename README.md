@@ -140,6 +140,10 @@ shows round 0, press **H** to start the first enemy wave.
 In 反恐精英, confirm the revive prompt and use the right soft key (**X**
 in the standalone window) on the result screen to return to the mission.
 
+In 是男人就上100层, the character rises automatically at the start of a
+run. Use the left and right arrows to steer toward a platform during
+the descent. Landing on a spring gives a stronger bounce.
+
 In the supported 永恒魔塔 QVGA build, press **Z** at the centered music
 prompt to reach the title screen. The title logo and selected menu
 option are centered. When the trial expires, the game's original
