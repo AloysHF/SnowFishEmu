@@ -12,6 +12,8 @@ RetroArch, loading content, supported features, and controls.
 | Linux | x86_64, aarch64 | ✅ | ✅ |
 | Android | arm64-v8a, armeabi-v7a, x86, x86_64 | — | ✅ (see [Android Libretro Core](Android-Libretro-Core.md)) |
 | iOS | arm64, x86_64 | — | ✅ experimental (see [iOS Libretro Core](iOS-Libretro-Core.md)) |
+| Switch 1 | aarch64 (libnx) | — | ✅ experimental (see [Switch Libretro Core](Switch-Libretro-Core.md)) |
+| Switch 2 | aarch64 (libounce) | — | ✅ experimental (see [Switch Libretro Core](Switch-Libretro-Core.md)) |
 
 ## Installation
 
