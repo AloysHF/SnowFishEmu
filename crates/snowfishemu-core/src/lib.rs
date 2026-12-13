@@ -22,6 +22,7 @@ pub mod res;
 pub mod save;
 mod sdk;
 pub mod sfa;
+pub mod virtual_keypad;
 
 pub use cpu::ArmCpu;
 pub use lz::LzError;

@@ -118,6 +118,10 @@ Standalone (240x320 window, keyboard controls):
 snowfishemu <path/to/game.app> [--scale N]
 ```
 
+Pass `--virtual-keypad` to draw a clickable phone keypad below the game
+screen (see the [Standalone Emulator](docs/Standalone-Emulator.md#virtual-keypad)
+guide).
+
 The offline startup answers (registered-handset purchase service, local
 HTTP transactions) are on by default, so every title launches with the
 same command. `--no-free-play` / `--no-offline-http` turn one off for
@@ -284,7 +288,8 @@ content.
 - Save states use the versioned `SFEMSTAT` format and require matching
   content. Version 2 restores MIDI playback and its position. Version 1
   states load with music initially silent.
-- Core options: CPU/HLE debug logging.
+- Core options: CPU/HLE debug logging and the virtual phone keypad
+  (mouse/touch-driven controls drawn below the game).
 - Resource file: the core serves the same optional sibling resource file
   as the standalone frontend (see above), resolved from the content path.
 - Note: on Windows, RetroArch's d3d11 driver has a first-present race

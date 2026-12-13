@@ -46,6 +46,7 @@ snowfishemu [OPTIONS] <PATH>
 | `-S, --screenshot <PATH>` | path | — | Run headlessly, save a PNG screenshot, then exit. |
 | `--screenshot-frames <COUNT>` | integer | `30` | Frames to run before capturing. |
 | `--press <FRAME:KEY>` | `FRAME:KEY` (repeatable) | — | Scripted phone-key press at an exact frame, using the core's key indices (10 = left soft key, 5 = OK, 25 = right soft key). Headless and screenshot runs only. |
+| `--virtual-keypad` | flag | off | Draw an on-screen phone keypad below the game and click it with the mouse. |
 | `-v, --verbose` | flag | off | Enable debug logging. |
 
 The offline startup switches are on by default, so every title launches
@@ -108,6 +109,22 @@ notes.
 On this phone the arrow directions share keys with digits 3/5/7/9 and OK
 with digit 6, so the digit keys drive the same guest indices as the arrows.
 
+## Virtual Keypad
+
+Start the emulator with `--virtual-keypad` to draw a phone-style keypad
+below the 240x320 game screen:
+
+```bash
+snowfishemu path/to/game.app --virtual-keypad
+```
+
+The window grows to fit the dock. Clicking a key with the left mouse button
+presses the matching guest key and holds it while the pointer stays on the
+button, so directions and other holds behave like the keyboard. The dock
+covers the soft keys, directions, OK, the T9 digits, Menu and `#`; the
+keyboard keeps working alongside it. The dock leaves out a `*` key because
+this phone has none mapped.
+
 ## Offline Startup
 
 The SnowFish SDK gates its titles behind carrier-billing initialization, and
@@ -165,8 +182,9 @@ snowfishemu path/to/game.app -S shot.png --screenshot-frames 120 \
 during headless and screenshot runs, so the offline bring-up recipes in
 [Game Compatibility](Game-Compatibility.md) drive the capture. A screenshot
 only writes a PNG when the guest actually rendered a frame within the
-allotted frames; blank runs are reported as failures. Screenshots always
-use the native 240x320 framebuffer resolution.
+allotted frames; blank runs are reported as failures. Screenshots use the
+native 240x320 framebuffer resolution, extended with the keypad dock when
+`--virtual-keypad` is passed.
 
 ## Headless Harness
 

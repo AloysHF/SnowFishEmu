@@ -12,6 +12,12 @@ pub const RETRO_DEVICE_NONE: u32 = 0;
 pub const RETRO_DEVICE_JOYPAD: u32 = 1;
 pub const RETRO_DEVICE_KEYBOARD: u32 = 3;
 pub const RETRO_DEVICE_ANALOG: u32 = 5;
+pub const RETRO_DEVICE_POINTER: u32 = 6;
+
+/// Pointer device identifiers.
+pub const RETRO_DEVICE_ID_POINTER_X: u32 = 0;
+pub const RETRO_DEVICE_ID_POINTER_Y: u32 = 1;
+pub const RETRO_DEVICE_ID_POINTER_PRESSED: u32 = 2;
 
 /// RetroPad button identifiers.
 pub const RETRO_DEVICE_ID_JOYPAD_B: u32 = 0;
@@ -66,6 +72,7 @@ pub const RETRO_ENVIRONMENT_GET_VARIABLE: u32 = 15;
 pub const RETRO_ENVIRONMENT_SET_VARIABLES: u32 = 16;
 pub const RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE: u32 = 17;
 pub const RETRO_ENVIRONMENT_GET_LOG_INTERFACE: u32 = 27;
+pub const RETRO_ENVIRONMENT_SET_GEOMETRY: u32 = 37;
 pub const RETRO_ENVIRONMENT_SET_MEMORY_MAPS: u32 = 36 | 0x1_0000;
 
 /// Region identifiers.
@@ -84,6 +91,9 @@ mod tests {
     #[test]
     fn values_match_libretro_h() {
         assert_eq!(RETRO_ENVIRONMENT_SET_MESSAGE, 6);
+        assert_eq!(RETRO_ENVIRONMENT_SET_GEOMETRY, 37);
+        assert_eq!(RETRO_DEVICE_POINTER, 6);
+        assert_eq!(RETRO_DEVICE_ID_POINTER_PRESSED, 2);
         assert_eq!(RETRO_DEVICE_ID_JOYPAD_R2, 13);
         assert_eq!(RETROK_RETURN, 13);
         assert_eq!(RETROK_0, 48);

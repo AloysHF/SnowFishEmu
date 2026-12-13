@@ -61,10 +61,12 @@ frontend, resolved from the content path (see
   the active MIDI tune and sample position. Version 1 states restore with
   music initially silent. Reset restores the music state from fresh boot.
 - Input descriptors for frontend button labeling
+- An optional on-screen phone keypad that docks below the guest screen and
+  is driven by the pointer device (mouse or touchscreen)
 - Audio: the music slot renders MIDI to 44.1 kHz stereo using an 8 kHz
   mono synthesizer. The core sends 735 stereo frames per 60 Hz callback,
   including across loop boundaries. It supplies silence when music ends.
-- Core options for CPU/HLE debug logging
+- Core options for CPU/HLE debug logging and the virtual keypad
 
 ## Keyboard Input
 
@@ -130,6 +132,21 @@ Open **Settings > Core Options** in RetroArch to configure the core.
 | Option | Choices (default first) | Description |
 |---|---|---|
 | CPU/HLE Debug Logging | disabled, enabled | Forward debug-level core logs to the frontend log |
+| Virtual Phone Keypad | disabled, enabled | Draw the phone keypad below the game and drive it with the mouse or touchscreen |
+
+### Virtual Phone Keypad
+
+With **Virtual Phone Keypad** enabled the core presents a taller 240x559
+canvas: the 240x320 game screen with a phone-style keypad docked below it.
+Clicking or tapping a key presses the matching guest key, and the key stays
+held while the pointer rests on it, so holds work the same as on a physical
+keyboard. The dock covers the soft keys, directions, OK, the T9 digits,
+Menu and `#`. RetroDroid hides its own touch overlay while this option is
+on, because the core draws the controls itself.
+
+The pointer maps onto the presented canvas, and the frontend is notified of
+the new geometry when the option is toggled, so the dock never overlaps the
+game screen.
 
 ## Known Limitations
 
