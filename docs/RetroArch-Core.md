@@ -36,7 +36,7 @@ frontend can display the core metadata and supported features.
 
 ## Loading Applications
 
-1. Open RetroArch and select **Load Core > SnowFish (SnowFishEmu)**.
+1. Open RetroArch and select **Load Core > SnowFish - STEP (SnowFishEmu)**.
 2. Select **Load Content**.
 3. Choose a `.app` file or a self-contained `.zip` game package.
 
