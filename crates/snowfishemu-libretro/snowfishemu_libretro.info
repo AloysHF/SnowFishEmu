@@ -1,5 +1,5 @@
 # Software Information
-display_name = "SnowFish (SnowFishEmu)"
+display_name = "SnowFish - STEP (SnowFishEmu)"
 authors = "Aloys"
 supported_extensions = "app|zip"
 corename = "snowfishemu"
@@ -9,7 +9,7 @@ permissions = ""
 display_version = "0.1.0"
 
 # Hardware Information
-manufacturer = "Shanghai SnowFish"
+manufacturer = "SnowFish"
 systemname = "SnowFish"
 systemid = "snowfish"
 
