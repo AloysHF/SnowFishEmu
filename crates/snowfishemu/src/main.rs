@@ -8,6 +8,7 @@ use clap::Parser;
 use log::{debug, info};
 use snowfishemu_core::audio::AUDIO_SAMPLE_RATE;
 use snowfishemu_core::plat::{FB_HEIGHT, FB_WIDTH};
+use snowfishemu_core::virtual_keypad::{self, KeypadHold, Layout};
 use snowfishemu_core::SnowFishMachine;
 use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -68,6 +69,10 @@ struct Args {
     /// Window scale factor (default: 2).
     #[arg(long)]
     scale: Option<u32>,
+    /// Draw the on-screen phone keypad below the game and accept mouse
+    /// presses on it.
+    #[arg(long)]
+    virtual_keypad: bool,
     /// Enable verbose logging.
     #[arg(short, long)]
     verbose: bool,
@@ -135,6 +140,7 @@ fn main() -> Result<()> {
             &presses,
             args.screenshot_frames,
             args.instruction_limit,
+            args.virtual_keypad,
             path,
         )?;
         return Ok(());
@@ -147,8 +153,13 @@ fn main() -> Result<()> {
     }
 
     let scale = args.scale.unwrap_or(2).max(1) as usize;
+    let canvas_height = if args.virtual_keypad {
+        Layout::canvas_height(FB_WIDTH, FB_HEIGHT)
+    } else {
+        FB_HEIGHT
+    };
     let width = FB_WIDTH as usize * scale;
-    let height = FB_HEIGHT as usize * scale;
+    let height = canvas_height as usize * scale;
     // The Windows backend retains the buffer pointer for paint messages.
     let mut pixels = vec![0; height * width];
     let mut window = minifb::Window::new(
@@ -166,9 +177,21 @@ fn main() -> Result<()> {
     // Frame pacing ~20 fps like the platform tick.
     let frame_ms = 50u64;
     let mut audio_output = StandaloneAudio::try_new();
+    let mut keypad = KeypadHold::new();
+    let mut key_state = [false; 32];
     let mut frame_start = std::time::Instant::now();
     while window.is_open() && !window.is_key_down(minifb::Key::Escape) {
-        pump_keys(|key| window.is_key_down(key), &mut machine)?;
+        keypad.set(if args.virtual_keypad {
+            pointer_key(&window)
+        } else {
+            None
+        });
+        pump_keys(
+            |key| window.is_key_down(key),
+            &mut machine,
+            keypad.held(),
+            &mut key_state,
+        )?;
 
         machine.run_frame(args.instruction_limit)?;
         if let Some(audio) = &mut audio_output {
@@ -176,10 +199,18 @@ fn main() -> Result<()> {
             let samples = machine.take_audio_samples(AUDIO_SAMPLE_RATE as usize / 20);
             audio.push(revision, samples);
         }
-        let frame = machine.take_dirty().then(|| machine.frame_pixels());
-        present_frame(frame.as_deref(), &mut pixels, scale, |pixels| {
-            window.update_with_buffer(pixels, width, height)
-        })?;
+        // A keypad press changes the dock without touching the guest
+        // framebuffer, so with the keypad on, every frame is recomposed.
+        let frame = (args.virtual_keypad || machine.take_dirty())
+            .then(|| compose_frame(&machine, args.virtual_keypad, canvas_height, keypad.held()));
+        present_frame(
+            frame.as_deref(),
+            &mut pixels,
+            FB_WIDTH as usize,
+            canvas_height as usize,
+            scale,
+            |pixels| window.update_with_buffer(pixels, width, height),
+        )?;
         let elapsed = frame_start.elapsed().as_millis() as u64;
         if elapsed < frame_ms {
             std::thread::sleep(std::time::Duration::from_millis(frame_ms - elapsed));
@@ -265,17 +296,24 @@ fn capture_screenshot(
     presses: &[Press],
     frames: u32,
     instruction_limit: u64,
+    virtual_keypad: bool,
     path: &Path,
 ) -> Result<()> {
     run_scripted_frames(machine, presses, frames, instruction_limit)?;
 
-    let pixels = machine.frame_pixels();
-    let colors: HashSet<u32> = pixels.iter().copied().collect();
+    let guest = machine.frame_pixels();
+    let colors: HashSet<u32> = guest.iter().copied().collect();
     if colors.len() <= 1 {
         bail!("guest did not render a screenshot within {frames} frames");
     }
-    let nonzero = pixels.iter().filter(|pixel| **pixel != 0).count();
+    let nonzero = guest.iter().filter(|pixel| **pixel != 0).count();
     info!("frame nonzero={nonzero} colors={}", colors.len());
+    let canvas_height = if virtual_keypad {
+        Layout::canvas_height(FB_WIDTH, FB_HEIGHT)
+    } else {
+        FB_HEIGHT
+    };
+    let pixels = compose_frame(machine, virtual_keypad, canvas_height, None);
     // The presentation words carry 5-6-5 RGB expanded from the guest's
     // RGB565 surface; pack them back into RGB8 bytes for the PNG.
     let rgb: Vec<u8> = pixels
@@ -292,20 +330,61 @@ fn capture_screenshot(
             ]
         })
         .collect();
-    image::save_buffer(path, &rgb, FB_WIDTH, FB_HEIGHT, image::ColorType::Rgb8)
+    image::save_buffer(path, &rgb, FB_WIDTH, canvas_height, image::ColorType::Rgb8)
         .with_context(|| format!("failed to save screenshot: {}", path.display()))?;
     info!("Screenshot saved to: {}", path.display());
     Ok(())
 }
 
+/// The guest frame, extended with the keypad dock when it is enabled.
+fn compose_frame(
+    machine: &SnowFishMachine,
+    virtual_keypad: bool,
+    canvas_height: u32,
+    held: Option<u8>,
+) -> Vec<u32> {
+    let mut pixels = machine.frame_pixels();
+    if virtual_keypad {
+        pixels.resize(FB_WIDTH as usize * canvas_height as usize, 0xFF10_161C);
+        virtual_keypad::draw(&mut pixels, FB_WIDTH, canvas_height, FB_HEIGHT, held);
+    }
+    pixels
+}
+
+/// Resolve the left mouse button to a keypad button under the pointer.
+///
+/// Window coordinates are mapped onto the unscaled canvas, so the dock stays
+/// hittable even if the window manager hands back a different size than the
+/// one requested.
+fn pointer_key(window: &minifb::Window) -> Option<u8> {
+    if !window.get_mouse_down(minifb::MouseButton::Left) {
+        return None;
+    }
+    let (mouse_x, mouse_y) = window.get_mouse_pos(minifb::MouseMode::Clamp)?;
+    let (window_width, window_height) = window.get_size();
+    if window_width == 0 || window_height == 0 {
+        return None;
+    }
+    let canvas_height = Layout::canvas_height(FB_WIDTH, FB_HEIGHT);
+    let canvas_x = (mouse_x * FB_WIDTH as f32 / window_width as f32) as i32;
+    let canvas_y = (mouse_y * canvas_height as f32 / window_height as f32) as i32;
+    if canvas_y < FB_HEIGHT as i32 {
+        return None;
+    }
+    Layout::new(FB_WIDTH, FB_HEIGHT)
+        .button_at(canvas_x, canvas_y)
+        .map(|button| button.key)
+}
+
 fn present_frame(
     frame: Option<&[u32]>,
     pixels: &mut [u32],
+    source_width: usize,
+    source_height: usize,
     scale: usize,
     update_window: impl FnOnce(&[u32]) -> minifb::Result<()>,
 ) -> minifb::Result<()> {
     if let Some(frame) = frame {
-        let source_width = FB_WIDTH as usize;
         for (y, row) in pixels.chunks_exact_mut(source_width * scale).enumerate() {
             let start = (y / scale) * source_width;
             let source = &frame[start..start + source_width];
@@ -313,20 +392,22 @@ fn present_frame(
                 block.fill(pixel);
             }
         }
+        debug_assert_eq!(frame.len(), source_width * source_height);
     }
     // Updating the window also pumps input and close messages on clean frames.
     update_window(pixels)
 }
 
-thread_local! {
-    static KEY_STATE: std::cell::RefCell<std::collections::HashMap<minifb::Key, bool>> =
-        std::cell::RefCell::new(std::collections::HashMap::new());
-}
-
-/// Sends press/release edges for the mapped keys.
+/// Sends press/release edges for the mapped keys and the held keypad key.
+///
+/// Keyboard and dock combine into one per-index state before the diff, so a
+/// key shared by both (OK and digit 6) is released only when neither source
+/// holds it.
 fn pump_keys(
     is_key_down: impl Fn(minifb::Key) -> bool,
     machine: &mut SnowFishMachine,
+    keypad: Option<u8>,
+    state: &mut [bool; 32],
 ) -> Result<()> {
     const MAP: &[(minifb::Key, u8)] = &[
         (minifb::Key::Up, keys::UP),
@@ -349,12 +430,19 @@ fn pump_keys(
         (minifb::Key::Key9, 8),
         (minifb::Key::Key0, 9),
     ];
+    let mut pressed = [false; 32];
     for (key, index) in MAP {
-        let down = is_key_down(*key);
-        let was = KEY_STATE.with(|s| s.borrow().get(key).copied().unwrap_or(false));
-        if down != was {
-            machine.set_phone_key(*index, down)?;
-            KEY_STATE.with(|s| s.borrow_mut().insert(*key, down));
+        if is_key_down(*key) {
+            pressed[*index as usize] = true;
+        }
+    }
+    if let Some(index) = keypad {
+        pressed[index as usize] = true;
+    }
+    for index in 0..32usize {
+        if pressed[index] != state[index] {
+            machine.set_phone_key(index as u8, pressed[index])?;
+            state[index] = pressed[index];
         }
     }
     Ok(())
@@ -481,7 +569,8 @@ mod tests {
         machine.boot(DEFAULT_INSTRUCTION_LIMIT).unwrap();
 
         let confirms = [120, 300, 350, 400, 450, 500, 555, 605, 655, 705, 755, 805];
-        let replay_to = |machine: &mut SnowFishMachine, end| {
+        let mut key_state = [false; 32];
+        let mut replay_to = |machine: &mut SnowFishMachine, end| {
             while machine.frame_count() < end {
                 let frame = machine.frame_count();
                 pump_keys(
@@ -491,6 +580,8 @@ mod tests {
                         _ => false,
                     },
                     machine,
+                    None,
+                    &mut key_state,
                 )
                 .unwrap();
                 machine.run_frame(DEFAULT_INSTRUCTION_LIMIT).unwrap();
@@ -520,6 +611,14 @@ mod tests {
     }
 
     #[test]
+    fn parses_the_virtual_keypad_flag() {
+        let args = Args::try_parse_from(["snowfishemu", "game.app", "--virtual-keypad"]).unwrap();
+        assert!(args.virtual_keypad);
+        let args = Args::try_parse_from(["snowfishemu", "game.app"]).unwrap();
+        assert!(!args.virtual_keypad);
+    }
+
+    #[test]
     fn static_frame_updates_the_window_with_the_same_buffer() {
         let scale = 2;
         let width = FB_WIDTH as usize * scale;
@@ -537,9 +636,25 @@ mod tests {
             Ok(())
         };
 
-        present_frame(Some(&frame), &mut pixels, scale, &mut window_update).unwrap();
+        present_frame(
+            Some(&frame),
+            &mut pixels,
+            FB_WIDTH as usize,
+            FB_HEIGHT as usize,
+            scale,
+            &mut window_update,
+        )
+        .unwrap();
         for _ in 0..2 {
-            present_frame(None, &mut pixels, scale, &mut window_update).unwrap();
+            present_frame(
+                None,
+                &mut pixels,
+                FB_WIDTH as usize,
+                FB_HEIGHT as usize,
+                scale,
+                &mut window_update,
+            )
+            .unwrap();
         }
         assert_eq!(updates, 3);
     }

@@ -7,6 +7,7 @@ use super::callbacks;
 use super::constants::*;
 use super::options;
 use super::types::*;
+use snowfishemu_core::virtual_keypad::{self, KeypadHold, Layout};
 use snowfishemu_core::{audio::AUDIO_SAMPLE_RATE, SnowFishMachine};
 use std::ffi::{c_char, c_void, CStr};
 use std::path::{Path, PathBuf};
@@ -33,6 +34,8 @@ const GUEST_TICK_RATE: u32 = 20;
 /// Stereo frames submitted to the frontend per `retro_run` call.
 const PACING_SAMPLES_PER_RUN: usize = (AUDIO_SAMPLE_RATE / PACING_FPS) as usize;
 const PERFORMANCE_LEVEL: u32 = 3;
+/// Backdrop filling the keypad area below the guest screen.
+const KEYPAD_BACKDROP: u32 = 0xFF10_161C;
 /// Instruction budget per guest call (boot, event dispatch, frame tick).
 /// Guest calls normally return at the stop sentinel long before this; the
 /// budget only bounds a runaway guest.
@@ -124,6 +127,13 @@ struct Emulator {
     /// frame after `retro_run` returns, so a per-run temporary would
     /// expose freed heap to the frontend.
     last_frame: Vec<u32>,
+    /// Whether the virtual phone keypad dock is presented below the screen.
+    virtual_keypad: bool,
+    /// Keypad button currently held by the frontend pointer.
+    keypad: KeypadHold,
+    /// Size of the last presented frame: the guest screen alone, or the
+    /// screen plus the keypad dock.
+    presented_size: (u32, u32),
 }
 
 /// Global emulator instance.
@@ -235,16 +245,32 @@ pub extern "C" fn retro_get_system_info(info: *mut retro_system_info) {
     })
 }
 
+/// Height of the presented frame: the guest screen alone, or the screen plus
+/// the keypad dock when the virtual keypad is enabled.
+fn presented_height(virtual_keypad: bool) -> u32 {
+    if virtual_keypad {
+        Layout::canvas_height(DISPLAY_WIDTH, DISPLAY_HEIGHT)
+    } else {
+        DISPLAY_HEIGHT
+    }
+}
+
 #[no_mangle]
 pub extern "C" fn retro_get_system_av_info(info: *mut retro_system_av_info) {
     guard((), || unsafe {
+        let virtual_keypad = EMULATOR
+            .as_ref()
+            .is_some_and(|emulator| emulator.virtual_keypad);
+        let height = presented_height(virtual_keypad);
         (*info) = retro_system_av_info {
             geometry: retro_game_geometry {
                 base_width: DISPLAY_WIDTH,
-                base_height: DISPLAY_HEIGHT,
+                base_height: height,
                 max_width: MAX_DISPLAY_WIDTH,
-                max_height: MAX_DISPLAY_HEIGHT,
-                aspect_ratio: DISPLAY_WIDTH as f32 / DISPLAY_HEIGHT as f32,
+                // The keypad can be toggled at runtime, so the maximum
+                // already covers the taller dock canvas.
+                max_height: presented_height(true).max(MAX_DISPLAY_HEIGHT),
+                aspect_ratio: DISPLAY_WIDTH as f32 / height as f32,
             },
             timing: retro_system_timing {
                 fps: PACING_FPS as f64,
@@ -321,9 +347,12 @@ pub extern "C" fn retro_load_game(info: *const retro_game_info) -> bool {
                     tick_pacer: GuestTickPacer::new(),
                     _archive_dir: archive_dir,
                     last_frame: Vec::new(),
+                    virtual_keypad: false,
+                    keypad: KeypadHold::new(),
+                    presented_size: (DISPLAY_WIDTH, DISPLAY_HEIGHT),
                 });
                 if let Some(emulator) = EMULATOR.as_mut() {
-                    apply_core_options();
+                    apply_core_options(emulator);
                     register_memory_maps(emulator);
                 }
                 true
@@ -439,10 +468,11 @@ pub extern "C" fn retro_run() {
         };
 
         if options::core_options_changed() {
-            apply_core_options();
+            apply_core_options(emulator);
         }
 
         callbacks::input_poll();
+        update_pointer(emulator);
         update_phone_keys(emulator);
 
         if !emulator.stopped {
@@ -455,17 +485,38 @@ pub extern "C" fn retro_run() {
             }
         }
 
+        // Toggling the keypad changes the presented frame height; tell the
+        // frontend so it resizes instead of stretching the old viewport.
+        let height = presented_height(emulator.virtual_keypad);
+        if (DISPLAY_WIDTH, height) != emulator.presented_size {
+            notify_display_geometry(DISPLAY_WIDTH, height);
+            emulator.presented_size = (DISPLAY_WIDTH, height);
+        }
+
         // Present the last valid guest framebuffer even after a stop. The
-        // surface is a fixed 240x320 RGB565 window converted to XRGB8888.
-        // The buffer is reused across runs so the pointer handed to the
-        // frontend stays valid after this call returns.
+        // surface is a fixed 240x320 RGB565 window converted to XRGB8888,
+        // extended with the keypad dock when it is enabled. The buffer is
+        // reused across runs so the pointer handed to the frontend stays
+        // valid after this call returns.
         emulator.last_frame.clear();
         emulator.last_frame.extend(emulator.machine.frame_pixels());
+        if emulator.virtual_keypad {
+            emulator
+                .last_frame
+                .resize(DISPLAY_WIDTH as usize * height as usize, KEYPAD_BACKDROP);
+            virtual_keypad::draw(
+                &mut emulator.last_frame,
+                DISPLAY_WIDTH,
+                height,
+                DISPLAY_HEIGHT,
+                emulator.keypad.held(),
+            );
+        }
         let pixels = &emulator.last_frame;
         callbacks::video_refresh(
             pixels.as_ptr() as *const c_void,
             DISPLAY_WIDTH,
-            DISPLAY_HEIGHT,
+            height,
             (DISPLAY_WIDTH * 4) as usize,
         );
 
@@ -481,7 +532,7 @@ pub extern "C" fn retro_run() {
     })
 }
 
-fn input_descriptors() -> [retro_input_descriptor; 15] {
+fn input_descriptors() -> [retro_input_descriptor; 16] {
     [
         retro_input_descriptor {
             port: 0,
@@ -583,6 +634,13 @@ fn input_descriptors() -> [retro_input_descriptor; 15] {
         },
         retro_input_descriptor {
             port: 0,
+            device: RETRO_DEVICE_POINTER,
+            index: 0,
+            id: RETRO_DEVICE_ID_POINTER_PRESSED,
+            description: c"On-Screen Keypad".as_ptr(),
+        },
+        retro_input_descriptor {
+            port: 0,
             device: 0,
             index: 0,
             id: 0,
@@ -642,17 +700,79 @@ fn register_memory_maps(emulator: &mut Emulator) {
     }
 }
 
+/// Report a changed presented geometry so the frontend resizes instead of
+/// stretching the previous viewport.
+fn notify_display_geometry(width: u32, height: u32) {
+    let geometry = retro_game_geometry {
+        base_width: width,
+        base_height: height,
+        max_width: MAX_DISPLAY_WIDTH,
+        max_height: presented_height(true).max(MAX_DISPLAY_HEIGHT),
+        aspect_ratio: width as f32 / height as f32,
+    };
+    if callbacks::environment(
+        RETRO_ENVIRONMENT_SET_GEOMETRY,
+        &geometry as *const _ as *mut c_void,
+    ) {
+        log::info!("Frontend accepted display geometry {width}x{height}");
+    } else {
+        log::warn!("Frontend did not accept display geometry {width}x{height}");
+    }
+}
+
 /// Apply the frontend core option selections.
 ///
-/// The only option affects logging, which is process-wide presentation
-/// state; no emulator state changes with the selections.
-fn apply_core_options() {
+/// Only the debug logging selection and the virtual keypad toggle are
+/// process/presentation state; the guest itself is unaffected.
+fn apply_core_options(emulator: &mut Emulator) {
     let options = options::read_core_options(options::get_core_option);
+    emulator.virtual_keypad = options.virtual_keypad;
+    if !emulator.virtual_keypad {
+        emulator.keypad.clear();
+    }
     super::logger::set_debug_logging(options.debug_logging);
     log::info!(
-        "Core options applied: debug_logging={}",
-        options.debug_logging
+        "Core options applied: debug_logging={} virtual_keypad={}",
+        options.debug_logging,
+        options.virtual_keypad
     );
+}
+
+/// Map a RetroArch pointer coordinate (-0x7fff..0x7fff) onto a canvas axis.
+fn pointer_to_canvas(value: i16, size: u32) -> i32 {
+    let numerator = i32::from(value).saturating_add(0x7fff) as i64 * size as i64 + 0x7fff;
+    (numerator / 0xFFFF).clamp(0, size.saturating_sub(1) as i64) as i32
+}
+
+/// Resolve a frontend pointer sample to the keypad button under it.
+///
+/// The pointer arrives in the presented canvas space, so the dock is hit in
+/// the same coordinates the keypad is drawn in.
+fn pointer_key(virtual_keypad: bool, x: i16, y: i16, pressed: bool) -> Option<u8> {
+    if !virtual_keypad || !pressed {
+        return None;
+    }
+    let canvas_x = pointer_to_canvas(x, DISPLAY_WIDTH);
+    let canvas_y = pointer_to_canvas(y, presented_height(true));
+    Layout::new(DISPLAY_WIDTH, DISPLAY_HEIGHT)
+        .button_at(canvas_x, canvas_y)
+        .map(|button| button.key)
+}
+
+/// Poll the frontend pointer (mouse or touchscreen) into the keypad hold.
+fn update_pointer(emulator: &mut Emulator) {
+    if !emulator.virtual_keypad {
+        emulator.keypad.clear();
+        return;
+    }
+    let read = |id: u32| callbacks::input_state(0, RETRO_DEVICE_POINTER, 0, id);
+    let held = pointer_key(
+        true,
+        read(RETRO_DEVICE_ID_POINTER_X),
+        read(RETRO_DEVICE_ID_POINTER_Y),
+        read(RETRO_DEVICE_ID_POINTER_PRESSED) != 0,
+    );
+    emulator.keypad.set(held);
 }
 
 /// Analog stick deflection (of the 0x7fff full range) required before a
@@ -782,6 +902,29 @@ fn keyboard_key_states(is_pressed: impl Fn(u32) -> bool) -> Vec<(u8, bool)> {
         .collect()
 }
 
+/// Merge per-source key states into one per-index state.
+///
+/// Sources are OR-combined, and the optional keypad hold is ORed in last so
+/// a dock press survives a simultaneous release on the pad or keyboard. The
+/// `seen` map marks which indices this poll can report on, so only those
+/// produce edge events.
+fn merge_key_states(
+    sources: impl IntoIterator<Item = (u8, bool)>,
+    keypad: Option<u8>,
+) -> ([bool; 32], [bool; 32]) {
+    let mut pressed = [false; 32];
+    let mut seen = [false; 32];
+    for (index, down) in sources {
+        pressed[index as usize] |= down;
+        seen[index as usize] = true;
+    }
+    if let Some(key) = keypad {
+        pressed[key as usize] = true;
+        seen[key as usize] = true;
+    }
+    (pressed, seen)
+}
+
 /// Map RetroPad buttons and the keyboard to guest key indices.
 ///
 /// Keyboard and pad combine as a logical OR per key, matching the standalone
@@ -795,14 +938,8 @@ fn update_phone_keys(emulator: &mut Emulator) {
     let keyboard =
         keyboard_key_states(|key| callbacks::input_state(0, RETRO_DEVICE_KEYBOARD, 0, key) != 0);
 
-    // OR the pad and keyboard states per guest key, remembering which keys
-    // this poll can report on (MAPPED_KEYS order, seen flag).
-    let mut pressed_now = [false; 32];
-    let mut seen = [false; 32];
-    for (index, pressed) in pad.into_iter().chain(keyboard) {
-        pressed_now[index as usize] |= pressed;
-        seen[index as usize] = true;
-    }
+    let (pressed_now, seen) =
+        merge_key_states(pad.into_iter().chain(keyboard), emulator.keypad.held());
     for index in 0..32usize {
         if !seen[index] || pressed_now[index] == emulator.key_state[index] {
             continue;
@@ -836,7 +973,7 @@ pub extern "C" fn retro_reset() {
                 emulator.stopped = false;
                 emulator.key_state = [false; 32];
                 emulator.tick_pacer = GuestTickPacer::new();
-                apply_core_options();
+                apply_core_options(emulator);
                 log::info!("Game reset");
             }
             Err(error) => log::error!("Failed to reset game: {error:#}"),
@@ -906,7 +1043,7 @@ pub extern "C" fn retro_unserialize(data: *const c_void, size: usize) -> bool {
                 emulator.stopped = false;
                 // apply_core_options re-applies the logging selection, which
                 // the save-state codec does not carry.
-                apply_core_options();
+                apply_core_options(emulator);
                 log::info!("Game state restored");
                 true
             }
@@ -957,6 +1094,8 @@ mod tests {
     static LAST_VIDEO: Mutex<Option<VideoFrame>> = Mutex::new(None);
     static AUDIO_FRAMES: Mutex<usize> = Mutex::new(0);
     static INPUT: Mutex<Option<(u32, u32)>> = Mutex::new(None);
+    /// Geometry passed to the last RETRO_ENVIRONMENT_SET_GEOMETRY call.
+    static LAST_GEOMETRY: Mutex<Option<(u32, u32)>> = Mutex::new(None);
     /// Serializes lifecycle tests: the libretro core is a process-wide
     /// singleton, so concurrent content loads would clobber each other.
     static CONTENT_LOCK: Mutex<()> = Mutex::new(());
@@ -964,15 +1103,20 @@ mod tests {
     /// frame-buffer stability assertions.
     static LAST_VIDEO_PTR: Mutex<Option<usize>> = Mutex::new(None);
 
-    unsafe extern "C" fn test_environment(cmd: u32, _data: *mut c_void) -> bool {
-        matches!(
-            cmd,
+    unsafe extern "C" fn test_environment(cmd: u32, data: *mut c_void) -> bool {
+        match cmd {
+            RETRO_ENVIRONMENT_SET_GEOMETRY => {
+                let geometry = &*(data as *const retro_game_geometry);
+                *LAST_GEOMETRY.lock().unwrap() = Some((geometry.base_width, geometry.base_height));
+                true
+            }
             RETRO_ENVIRONMENT_SET_PIXEL_FORMAT
-                | RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS
-                | RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL
-                | RETRO_ENVIRONMENT_SET_MEMORY_MAPS
-                | RETRO_ENVIRONMENT_SET_VARIABLES
-        )
+            | RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS
+            | RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL
+            | RETRO_ENVIRONMENT_SET_MEMORY_MAPS
+            | RETRO_ENVIRONMENT_SET_VARIABLES => true,
+            _ => false,
+        }
     }
 
     unsafe extern "C" fn test_video_refresh(
@@ -1042,12 +1186,24 @@ mod tests {
         assert_eq!(av.geometry.base_width, DISPLAY_WIDTH);
         assert_eq!(av.geometry.base_height, DISPLAY_HEIGHT);
         assert_eq!(av.geometry.max_width, MAX_DISPLAY_WIDTH);
-        assert_eq!(av.geometry.max_height, MAX_DISPLAY_HEIGHT);
+        // The maximum always covers the taller canvas the keypad docks into,
+        // because the option can be toggled while content is running.
+        assert_eq!(av.geometry.max_height, presented_height(true));
         assert!(
             (av.geometry.aspect_ratio - DISPLAY_WIDTH as f32 / DISPLAY_HEIGHT as f32).abs() < 1e-6
         );
         assert_eq!(av.timing.fps, PACING_FPS as f64);
         assert_eq!(av.timing.sample_rate, AUDIO_SAMPLE_RATE as f64);
+    }
+
+    #[test]
+    fn presented_height_adds_the_keypad_dock_only_when_enabled() {
+        assert_eq!(presented_height(false), DISPLAY_HEIGHT);
+        assert_eq!(
+            presented_height(true),
+            Layout::canvas_height(DISPLAY_WIDTH, DISPLAY_HEIGHT)
+        );
+        assert!(presented_height(true) > DISPLAY_HEIGHT);
     }
 
     /// The guest must advance its 20 Hz screen tick on every third frontend
@@ -1091,7 +1247,10 @@ mod tests {
         );
         assert_eq!(descriptors[13].id, RETRO_DEVICE_ID_JOYPAD_SELECT);
         assert!(!descriptors[13].description.is_null());
-        assert!(descriptors[14].description.is_null());
+        assert_eq!(descriptors[14].device, RETRO_DEVICE_POINTER);
+        assert_eq!(descriptors[14].id, RETRO_DEVICE_ID_POINTER_PRESSED);
+        assert!(!descriptors[14].description.is_null());
+        assert!(descriptors[15].description.is_null());
     }
 
     /// The shared RetroPad layout must reach every non-digit guest key:
@@ -1335,6 +1494,60 @@ mod tests {
         }
         assert!(merged[&keys::OK]);
         assert!(!merged[&keys::SOFT_L]);
+    }
+
+    /// Inverse of `pointer_to_canvas`: a pointer sample that lands on `pixel`.
+    fn pointer_for(pixel: i32, size: u32) -> i16 {
+        let shifted = (i64::from(pixel) * 0xFFFF + i64::from(size) / 2) / i64::from(size);
+        (shifted - 0x7fff) as i16
+    }
+
+    fn press_at(rect: virtual_keypad::Rect) -> Option<u8> {
+        let x = pointer_for(rect.x + rect.width / 2, DISPLAY_WIDTH);
+        let y = pointer_for(rect.y + rect.height / 2, presented_height(true));
+        pointer_key(true, x, y, true)
+    }
+
+    #[test]
+    fn pointer_resolves_the_dock_button_under_it() {
+        let layout = Layout::new(DISPLAY_WIDTH, DISPLAY_HEIGHT);
+        // Row 3 column 0 is digit 1, row 6 column 1 is digit 0, and the
+        // centre of row 1 is the shared OK confirm key.
+        assert_eq!(press_at(layout.button_rect(3, 0).unwrap()), Some(0));
+        assert_eq!(press_at(layout.button_rect(6, 1).unwrap()), Some(9));
+        assert_eq!(press_at(layout.button_rect(1, 1).unwrap()), Some(keys::OK));
+    }
+
+    #[test]
+    fn pointer_outside_the_dock_or_released_holds_nothing() {
+        let height = presented_height(true);
+        let guest_x = pointer_for(DISPLAY_WIDTH as i32 / 2, DISPLAY_WIDTH);
+        let guest_y = pointer_for(DISPLAY_HEIGHT as i32 / 2, height);
+        assert_eq!(pointer_key(true, guest_x, guest_y, true), None);
+
+        let digit_one = Layout::new(DISPLAY_WIDTH, DISPLAY_HEIGHT)
+            .button_rect(3, 0)
+            .unwrap();
+        let x = pointer_for(digit_one.x + digit_one.width / 2, DISPLAY_WIDTH);
+        let y = pointer_for(digit_one.y + digit_one.height / 2, height);
+        assert_eq!(pointer_key(true, x, y, false), None);
+        assert_eq!(pointer_key(false, x, y, true), None);
+    }
+
+    /// A dock press must survive a simultaneous release on another source:
+    /// the merged state only changes when every source lets the key go.
+    #[test]
+    fn keypad_hold_is_ored_into_the_merged_state() {
+        let (pressed, seen) = merge_key_states([(keys::OK, false)], Some(keys::OK));
+        assert!(seen[keys::OK as usize]);
+        assert!(pressed[keys::OK as usize]);
+
+        let (pressed, _) = merge_key_states([(keys::OK, false)], None);
+        assert!(!pressed[keys::OK as usize]);
+
+        let (pressed, seen) = merge_key_states([], Some(9));
+        assert!(seen[9]);
+        assert!(pressed[9]);
     }
 
     /// Holding Select turns the pad into a grouped digit layer — directions
