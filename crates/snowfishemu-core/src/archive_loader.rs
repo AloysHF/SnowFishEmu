@@ -24,7 +24,7 @@ use crate::res::is_resource_container_name;
 
 /// Re-exported so frontends can keep the handle alive without adding their
 /// own `tempfile` dependency.
-pub use tempfile::TempDir;
+pub use crate::temp::TempDir;
 
 /// Failed to turn a ZIP game package into a bootable application.
 #[derive(Debug, thiserror::Error)]
@@ -70,7 +70,7 @@ fn extract_zip(zip_path: &Path) -> Result<(TempDir, PathBuf), ArchiveError> {
     let mut archive =
         zip::ZipArchive::new(file).map_err(|source| ArchiveError::Read { path, source })?;
 
-    let temp_dir = tempfile::tempdir().map_err(|source| ArchiveError::TempDir { source })?;
+    let temp_dir = crate::temp::tempdir().map_err(|source| ArchiveError::TempDir { source })?;
     let extract_path = temp_dir.path().to_path_buf();
 
     for index in 0..archive.len() {
