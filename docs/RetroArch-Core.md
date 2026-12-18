@@ -14,6 +14,7 @@ RetroArch, loading content, supported features, and controls.
 | iOS | arm64, x86_64 | — | ✅ experimental (see [iOS Libretro Core](iOS-Libretro-Core.md)) |
 | Switch 1 | aarch64 (libnx) | — | ✅ experimental (see [Switch Libretro Core](Switch-Libretro-Core.md)) |
 | Switch 2 | aarch64 (libounce) | — | ✅ experimental (see [Switch Libretro Core](Switch-Libretro-Core.md)) |
+| PS Vita | armv7 | — | ✅ experimental (see [PS Vita Libretro Core](PSV-Libretro-Core.md)) |
 
 ## Installation
 
