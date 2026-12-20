@@ -602,7 +602,7 @@ fn input_descriptors() -> [retro_input_descriptor; 12] {
             device: RETRO_DEVICE_POINTER,
             index: 0,
             id: RETRO_DEVICE_ID_POINTER_PRESSED,
-            description: c"On-Screen Keypad".as_ptr(),
+            description: c"Touch / Virtual Keypad".as_ptr(),
         },
         retro_input_descriptor {
             port: 0,
@@ -1273,7 +1273,13 @@ mod tests {
         );
         assert_eq!(descriptors[10].device, RETRO_DEVICE_POINTER);
         assert_eq!(descriptors[10].id, RETRO_DEVICE_ID_POINTER_PRESSED);
-        assert!(!descriptors[10].description.is_null());
+        assert_eq!(
+            // SAFETY: non-terminator descriptor points at a literal.
+            unsafe { CStr::from_ptr(descriptors[10].description) }
+                .to_str()
+                .unwrap(),
+            "Touch / Virtual Keypad"
+        );
         assert!(descriptors[11].description.is_null());
     }
 
