@@ -99,17 +99,18 @@ notes.
 | Phone Input | Keyboard |
 | --- | --- |
 | Direction pad | Arrow keys |
-| Confirm (OK) | Enter |
-| Left soft key | `Z` |
-| Right soft key | `X` |
-| Menu | `M` |
-| Numeric keypad | `1`–`9`, `0` |
-| Phone keypad `#` | `H` |
+| Left soft key | `X` |
+| Right soft key | `Z` |
+| Menu | `Q` |
+| Numeric keypad | `1`–`9`, `0` (`6` is the shared OK/6 slot) |
+| Phone keypad `#` | `A` |
 | Phone keypad `*` | `S` |
 | Exit | Escape |
 
-On this phone the arrow directions share keys with digits 3/5/7/9 and OK
-with digit 6, so the digit keys drive the same guest indices as the arrows.
+On this phone OK shares its guest slot with digit 6, so the `6` key is the
+single keyboard entry for both confirm and digit 6. Enter, W and RShift are
+unused; every guest slot has exactly one physical key. The arrows still share
+their guest slots with digits 3/5/7/9 as on the phone keypad.
 
 A connected physical gamepad uses the same RetroPad layout as the libretro
 core. Keyboard, gamepad and the optional keypad dock combine as a logical OR
@@ -118,19 +119,21 @@ per guest key:
 | RetroPad Input | Phone Input |
 | --- | --- |
 | D-pad, left/right sticks | Direction pad |
-| A / B / Start | OK |
-| X / L | Left soft key |
-| Y / R | Right soft key |
-| L2 | Phone keypad `*` |
-| R2 | Phone keypad `#` |
-| L3 (left stick click) | Menu |
-| Hold Select + D-pad/sticks | Number layer: digits 1–4 (up, down, left, right) |
-| Hold Select + A / B / X / Y | Number layer: digits 5 / 6 / 7 / 8 |
-| Hold Select + Start | Number layer: digit 9 |
-| Hold Select + L / R | Number layer: digit 0 |
+| A (South) | Left soft key |
+| B (East) | Right soft key |
+| X (North) | Phone keypad `*` |
+| Y (West) | Phone keypad `#` |
+| L (left shoulder) | Menu |
+| Hold L3 + D-pad/sticks | Number layer: digits 1–4 (up, down, left, right) |
+| Hold L3 + A / B / X / Y | Number layer: digits 5 / 6 / 7 / 8 |
+| Hold L3 + Start | Number layer: digit 9 |
+| Hold L3 + L | Number layer: digit 0 |
 
-Select is a pure modifier: while held the normal pad keys are suppressed and
-the chords type the numeric keypad. See the
+L3 (left stick click) is a pure modifier: while held the normal pad keys are
+suppressed and the chords type the numeric keypad; L3 alone sends nothing.
+Because OK shares its guest slot with digit 6, the pad's only entry for that
+slot is L3 + B (digit 6). Start is unused in the base layer, and R, Select,
+L2, R2 and R3 are unused. See the
 [RetroArch Core](RetroArch-Core.md#retropad-button-mapping) guide for the same
 mapping in the libretro frontend.
 
@@ -145,8 +148,8 @@ shares its guest key with digit 6 on this phone, `enter` and `6` name the
 same guest key and remapping either rebinds both:
 
 ```bash
-# Confirm with Space instead of Enter
-snowfishemu path/to/game.app --remap enter:space
+# Rebind the shared OK/6 slot to Space instead of the 6 key
+snowfishemu path/to/game.app --remap 6:space
 
 # Put the dpad on WASD and bind Menu to Tab
 snowfishemu path/to/game.app --remap up:w --remap down:s --remap left:a --remap right:d \

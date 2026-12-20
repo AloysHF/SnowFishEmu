@@ -566,8 +566,8 @@ mod tests {
             while machine.frame_count() < end {
                 let frame = machine.frame_count();
                 let slots = keyboard.pressed_slots(|key| match key {
-                    minifb::Key::Z => confirms.contains(&frame),
-                    minifb::Key::H => frame == 830,
+                    minifb::Key::X => confirms.contains(&frame),
+                    minifb::Key::A => frame == 830,
                     _ => false,
                 });
                 pump_keys(&slots, machine, None, &[], &mut key_state).unwrap();
@@ -614,7 +614,7 @@ mod tests {
                 while machine.frame_count() < end {
                     let frame = machine.frame_count();
                     let slots = keyboard.pressed_slots(|key| match key {
-                        minifb::Key::Z => confirms.contains(&frame),
+                        minifb::Key::X => confirms.contains(&frame),
                         minifb::Key::S => press_star && frame == 900,
                         _ => false,
                     });

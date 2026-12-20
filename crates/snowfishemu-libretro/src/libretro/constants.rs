@@ -35,6 +35,7 @@ pub const RETRO_DEVICE_ID_JOYPAD_R: u32 = 11;
 pub const RETRO_DEVICE_ID_JOYPAD_L2: u32 = 12;
 pub const RETRO_DEVICE_ID_JOYPAD_R2: u32 = 13;
 pub const RETRO_DEVICE_ID_JOYPAD_L3: u32 = 14;
+pub const RETRO_DEVICE_ID_JOYPAD_R3: u32 = 15;
 
 /// Keyboard keysyms used by RETRO_DEVICE_KEYBOARD (SDL 1.2-compatible).
 pub const RETROK_RETURN: u32 = 13;
@@ -48,15 +49,19 @@ pub const RETROK_6: u32 = 54;
 pub const RETROK_7: u32 = 55;
 pub const RETROK_8: u32 = 56;
 pub const RETROK_9: u32 = 57;
+pub const RETROK_a: u32 = 97;
 pub const RETROK_h: u32 = 104;
 pub const RETROK_m: u32 = 109;
+pub const RETROK_q: u32 = 113;
 pub const RETROK_s: u32 = 115;
+pub const RETROK_w: u32 = 119;
 pub const RETROK_x: u32 = 120;
 pub const RETROK_z: u32 = 122;
 pub const RETROK_UP: u32 = 273;
 pub const RETROK_DOWN: u32 = 274;
 pub const RETROK_RIGHT: u32 = 275;
 pub const RETROK_LEFT: u32 = 276;
+pub const RETROK_RSHIFT: u32 = 303;
 
 /// Analog stick identifiers (index selects the stick, id selects the axis).
 pub const RETRO_DEVICE_INDEX_ANALOG_LEFT: u32 = 0;
@@ -98,17 +103,22 @@ mod tests {
         assert_eq!(RETRO_DEVICE_ID_POINTER_PRESSED, 2);
         assert_eq!(RETRO_DEVICE_ID_JOYPAD_R2, 13);
         assert_eq!(RETRO_DEVICE_ID_JOYPAD_L3, 14);
+        assert_eq!(RETRO_DEVICE_ID_JOYPAD_R3, 15);
         assert_eq!(RETROK_RETURN, 13);
         assert_eq!(RETROK_0, 48);
         assert_eq!(RETROK_9, 57);
+        assert_eq!(RETROK_a, 97);
         assert_eq!(RETROK_h, 104);
         assert_eq!(RETROK_m, 109);
+        assert_eq!(RETROK_q, 113);
         assert_eq!(RETROK_s, 115);
+        assert_eq!(RETROK_w, 119);
         assert_eq!(RETROK_x, 120);
         assert_eq!(RETROK_z, 122);
         assert_eq!(RETROK_UP, 273);
         assert_eq!(RETROK_DOWN, 274);
         assert_eq!(RETROK_RIGHT, 275);
         assert_eq!(RETROK_LEFT, 276);
+        assert_eq!(RETROK_RSHIFT, 303);
     }
 }

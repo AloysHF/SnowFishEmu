@@ -1,9 +1,11 @@
 //! Standalone keyboard-to-guest-key mapping.
 //!
-//! The layout and `--remap GUEST_KEY:KEY` syntax match CoolbarEmu: arrows
-//! move, Enter confirms, Z/X are the soft keys, and the number row drives
-//! the digits. On this phone the arrows share codes with digits 3/5/7/9 and
-//! OK shares its guest key with digit 6.
+//! The layout matches the libretro core's `RETRO_DEVICE_KEYBOARD` table
+//! one-to-one: arrows move, X/Z are the soft keys, S is `*`, A is `#`, Q is
+//! Menu, and the number row drives the digits. On this phone OK shares its
+//! guest slot with digit 6, so the `6` key is the single keyboard entry for
+//! both. Every guest slot has exactly one physical key; Enter, W and RShift
+//! are unused.
 
 use std::str::FromStr;
 
@@ -16,13 +18,13 @@ const DEFAULT_KEY_MAP: &[(u8, &[Key])] = &[
     (keys::DOWN, &[Key::Down]),
     (keys::LEFT, &[Key::Left]),
     (keys::RIGHT, &[Key::Right]),
-    // OK shares its guest key with digit 6; remapping enters rebinds both.
-    (keys::OK, &[Key::Enter, Key::Key6]),
-    (keys::SOFT_L, &[Key::Z]),
-    (keys::SOFT_R, &[Key::X]),
-    (keys::MENU, &[Key::M]),
-    (keys::HASH, &[Key::H]),
+    (keys::SOFT_L, &[Key::X]),
+    (keys::SOFT_R, &[Key::Z]),
     (keys::STAR, &[Key::S]),
+    (keys::HASH, &[Key::A]),
+    (keys::MENU, &[Key::Q]),
+    // OK shares its guest slot with digit 6; the `6` key is the only entry.
+    (keys::OK, &[Key::Key6]),
     (0, &[Key::Key1]),
     (1, &[Key::Key2]),
     (2, &[Key::Key3]),
@@ -309,6 +311,10 @@ fn parse_key(name: &str) -> Result<Key, String> {
 mod tests {
     use super::*;
 
+    const ALL_GUEST_KEYS: [u8; 19] = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 18, 20, 25,
+    ];
+
     fn remap(value: &str) -> RemapSpec {
         value.parse().unwrap()
     }
@@ -323,34 +329,103 @@ mod tests {
     }
 
     #[test]
-    fn default_mapping_covers_all_guest_keys() {
+    fn default_mapping_has_one_key_per_guest_key() {
+        assert_eq!(DEFAULT_KEY_MAP.len(), ALL_GUEST_KEYS.len());
+        let mut seen = [0usize; 32];
+        let mut host_keys = Vec::new();
+        for &(guest_key, keys) in DEFAULT_KEY_MAP {
+            assert_eq!(
+                keys.len(),
+                1,
+                "guest key {guest_key} must have one host key"
+            );
+            seen[usize::from(guest_key)] += 1;
+            host_keys.push(keys[0]);
+        }
+        for slot in ALL_GUEST_KEYS {
+            assert_eq!(
+                seen[usize::from(slot)],
+                1,
+                "guest slot {slot} must be covered once"
+            );
+        }
+        for (index, key) in host_keys.iter().enumerate() {
+            for other in &host_keys[index + 1..] {
+                assert_ne!(key, other, "host key {key:?} maps to more than one slot");
+            }
+        }
         let mapper = KeyboardMapper::new(&[]);
-        let mut expected: Vec<u8> = DEFAULT_KEY_MAP
-            .iter()
-            .map(|&(guest_key, _)| guest_key)
-            .collect();
-        expected.sort_unstable();
-        assert_eq!(pressed_slots(&mapper, |_| true), expected);
+        assert_eq!(pressed_slots(&mapper, |_| true), ALL_GUEST_KEYS);
+    }
+
+    #[test]
+    fn default_mapping_follows_the_shared_layout() {
+        let mapper = KeyboardMapper::new(&[]);
+        for (key, guest_key) in [
+            (Key::Up, keys::UP),
+            (Key::Down, keys::DOWN),
+            (Key::Left, keys::LEFT),
+            (Key::Right, keys::RIGHT),
+            (Key::X, keys::SOFT_L),
+            (Key::Z, keys::SOFT_R),
+            (Key::S, keys::STAR),
+            (Key::A, keys::HASH),
+            (Key::Q, keys::MENU),
+            (Key::Key1, 0),
+            (Key::Key2, 1),
+            (Key::Key3, 2),
+            (Key::Key4, 3),
+            (Key::Key5, 4),
+            (Key::Key6, keys::OK),
+            (Key::Key7, 6),
+            (Key::Key8, 7),
+            (Key::Key9, 8),
+            (Key::Key0, 9),
+        ] {
+            assert_eq!(
+                pressed_slots(&mapper, |down| down == key),
+                [guest_key],
+                "{key:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn unused_keys_and_enter_do_not_press_any_guest_key() {
+        let mapper = KeyboardMapper::new(&[]);
+        for key in [Key::Enter, Key::W, Key::RightShift, Key::M, Key::H] {
+            assert!(
+                pressed_slots(&mapper, |down| down == key).is_empty(),
+                "{key:?} must not be mapped"
+            );
+        }
+    }
+
+    #[test]
+    fn ok_and_digit_six_have_only_one_keyboard_entry() {
+        let mapper = KeyboardMapper::new(&[]);
+        assert_eq!(pressed_slots(&mapper, |key| key == Key::Key6), [keys::OK]);
+        assert!(pressed_slots(&mapper, |key| key == Key::Enter).is_empty());
+        assert_eq!(
+            DEFAULT_KEY_MAP
+                .iter()
+                .filter(|&&(guest_key, _)| guest_key == keys::OK)
+                .count(),
+            1
+        );
     }
 
     #[test]
     fn remapping_replaces_the_default_keys() {
-        let mapper = KeyboardMapper::new(&[remap("enter:space")]);
+        let mapper = KeyboardMapper::new(&[remap("6:space")]);
         assert_eq!(pressed_slots(&mapper, |key| key == Key::Space), [keys::OK]);
         assert!(pressed_slots(&mapper, |key| key == Key::Enter).is_empty());
         assert!(pressed_slots(&mapper, |key| key == Key::Key6).is_empty());
     }
 
     #[test]
-    fn digit_six_aliases_the_shared_enter_guest_key() {
-        let mapper = KeyboardMapper::new(&[remap("6:space")]);
-        assert_eq!(pressed_slots(&mapper, |key| key == Key::Space), [keys::OK]);
-        assert!(pressed_slots(&mapper, |key| key == Key::Enter).is_empty());
-    }
-
-    #[test]
     fn last_duplicate_remapping_wins() {
-        let mapper = KeyboardMapper::new(&[remap("enter:space"), remap("enter:backspace")]);
+        let mapper = KeyboardMapper::new(&[remap("6:space"), remap("6:backspace")]);
         assert!(pressed_slots(&mapper, |key| key == Key::Space).is_empty());
         assert_eq!(
             pressed_slots(&mapper, |key| key == Key::Backspace),

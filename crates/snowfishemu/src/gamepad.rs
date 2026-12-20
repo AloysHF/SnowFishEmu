@@ -1,10 +1,12 @@
 //! Physical gamepad-to-guest-key mapping via gilrs.
 //!
-//! The layout mirrors the libretro core's RetroPad mapping one-to-one: D-pad
-//! and sticks move, South/East/Start confirm, North plus the left shoulder is
-//! the left soft key, West plus the right shoulder is the right soft key, L2
-//! sends `*`, R2 sends `#`, L3 opens Menu, and holding Select engages the
-//! number layer.
+//! The layout mirrors the libretro core's RetroPad mapping one-to-one:
+//! D-pad and sticks move, South is the left soft key, East the right soft
+//! key, North `*`, West `#`, and the left shoulder opens Menu. Holding the
+//! left thumb stick (L3) engages the number layer: directions are 1-4, face
+//! buttons are 5-8 (East is the shared OK/6 slot), Start is 9, and the left
+//! shoulder is 0. L3 alone sends nothing; R, Select, L2, R2 and R3 are
+//! unused.
 
 use gilrs::{Axis, Button, EventType, Gilrs};
 
@@ -88,10 +90,11 @@ fn map_guest_keys(is_pressed: impl Fn(Button) -> bool, axis: impl Fn(Axis) -> f3
     let left = is_pressed(Button::DPadLeft) || stick_left;
     let right = is_pressed(Button::DPadRight) || stick_right;
 
-    // Number layer: directions are 1-4 (up, down, left, right), face buttons
-    // are 5-8 (East, South, North, West), Start is 9, and either shoulder is
-    // 0. Select suppresses normal keys while held and sends nothing alone.
-    if is_pressed(Button::Select) {
+    // Number layer: holding L3 suppresses the base keys and turns the pad
+    // into a numeric keypad. Directions are 1-4 (up, down, left, right), face
+    // buttons are 5-8 (South=5, East=6/OK, North=7, West=8), Start is 9, and
+    // the left shoulder is 0. L3 itself sends nothing.
+    if is_pressed(Button::LeftThumb) {
         let mut digits = Vec::new();
         let mut push = |pressed: bool, digit: u8| {
             if pressed {
@@ -102,15 +105,12 @@ fn map_guest_keys(is_pressed: impl Fn(Button) -> bool, axis: impl Fn(Axis) -> f3
         push(down, 2);
         push(left, 3);
         push(right, 4);
-        push(is_pressed(Button::East), 5);
-        push(is_pressed(Button::South), 6);
+        push(is_pressed(Button::South), 5);
+        push(is_pressed(Button::East), 6);
         push(is_pressed(Button::North), 7);
         push(is_pressed(Button::West), 8);
         push(is_pressed(Button::Start), 9);
-        push(
-            is_pressed(Button::LeftTrigger) || is_pressed(Button::RightTrigger),
-            0,
-        );
+        push(is_pressed(Button::LeftTrigger), 0);
         digits.sort_unstable();
         digits.dedup();
         return digits;
@@ -129,26 +129,21 @@ fn map_guest_keys(is_pressed: impl Fn(Button) -> bool, axis: impl Fn(Axis) -> f3
     if right {
         keys.push(keys::RIGHT);
     }
-    // A/B/Start all confirm.
-    if is_pressed(Button::South) || is_pressed(Button::East) || is_pressed(Button::Start) {
-        keys.push(keys::OK);
-    }
-    // X plus the left shoulder duplicate the left soft key.
-    if is_pressed(Button::North) || is_pressed(Button::LeftTrigger) {
+    // RetroPad face layout: South (A) left soft, East (B) right soft,
+    // North (X) `*`, West (Y) `#`, left shoulder (L) Menu.
+    if is_pressed(Button::South) {
         keys.push(keys::SOFT_L);
     }
-    // Y plus the right shoulder duplicate the right soft key.
-    if is_pressed(Button::West) || is_pressed(Button::RightTrigger) {
+    if is_pressed(Button::East) {
         keys.push(keys::SOFT_R);
     }
-    // L2 sends `*`, R2 sends `#`; L3 (left stick click) opens Menu.
-    if is_pressed(Button::LeftTrigger2) {
+    if is_pressed(Button::North) {
         keys.push(keys::STAR);
     }
-    if is_pressed(Button::RightTrigger2) {
+    if is_pressed(Button::West) {
         keys.push(keys::HASH);
     }
-    if is_pressed(Button::LeftThumb) {
+    if is_pressed(Button::LeftTrigger) {
         keys.push(keys::MENU);
     }
     keys
@@ -157,6 +152,35 @@ fn map_guest_keys(is_pressed: impl Fn(Button) -> bool, axis: impl Fn(Axis) -> f3
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const ALL_GUEST_KEYS: [u8; 19] = [
+        0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 18, 20, 25,
+    ];
+    const PAD_BUTTONS: [Button; 15] = [
+        Button::DPadUp,
+        Button::DPadDown,
+        Button::DPadLeft,
+        Button::DPadRight,
+        Button::South,
+        Button::East,
+        Button::North,
+        Button::West,
+        Button::Start,
+        Button::Select,
+        Button::LeftTrigger,
+        Button::RightTrigger,
+        Button::LeftTrigger2,
+        Button::RightTrigger2,
+        Button::LeftThumb,
+    ];
+    const UNUSED_BUTTONS: [Button; 6] = [
+        Button::Start,
+        Button::Select,
+        Button::RightTrigger,
+        Button::LeftTrigger2,
+        Button::RightTrigger2,
+        Button::RightThumb,
+    ];
 
     fn none_pressed(_button: Button) -> bool {
         false
@@ -195,49 +219,39 @@ mod tests {
     fn face_buttons_follow_retropad_layout() {
         assert_eq!(
             map_guest_keys(|b| b == Button::South, zero_axis),
-            [keys::OK]
+            [keys::SOFT_L]
         );
-        assert_eq!(map_guest_keys(|b| b == Button::East, zero_axis), [keys::OK]);
         assert_eq!(
-            map_guest_keys(|b| b == Button::Start, zero_axis),
-            [keys::OK]
+            map_guest_keys(|b| b == Button::East, zero_axis),
+            [keys::SOFT_R]
         );
         assert_eq!(
             map_guest_keys(|b| b == Button::North, zero_axis),
-            [keys::SOFT_L]
-        );
-        assert_eq!(
-            map_guest_keys(|b| b == Button::West, zero_axis),
-            [keys::SOFT_R]
-        );
-    }
-
-    #[test]
-    fn shoulders_duplicate_soft_keys() {
-        assert_eq!(
-            map_guest_keys(|b| b == Button::LeftTrigger, zero_axis),
-            [keys::SOFT_L]
-        );
-        assert_eq!(
-            map_guest_keys(|b| b == Button::RightTrigger, zero_axis),
-            [keys::SOFT_R]
-        );
-    }
-
-    #[test]
-    fn triggers_map_to_star_hash_and_menu() {
-        assert_eq!(
-            map_guest_keys(|b| b == Button::LeftTrigger2, zero_axis),
             [keys::STAR]
         );
         assert_eq!(
-            map_guest_keys(|b| b == Button::RightTrigger2, zero_axis),
+            map_guest_keys(|b| b == Button::West, zero_axis),
             [keys::HASH]
         );
+    }
+
+    #[test]
+    fn left_shoulder_maps_to_menu() {
         assert_eq!(
-            map_guest_keys(|b| b == Button::LeftThumb, zero_axis),
+            map_guest_keys(|b| b == Button::LeftTrigger, zero_axis),
             [keys::MENU]
         );
+    }
+
+    #[test]
+    fn unused_buttons_and_l3_alone_report_nothing() {
+        for button in UNUSED_BUTTONS {
+            assert!(
+                map_guest_keys(|b| b == button, zero_axis).is_empty(),
+                "{button:?} must not be mapped"
+            );
+        }
+        assert!(map_guest_keys(|b| b == Button::LeftThumb, zero_axis).is_empty());
     }
 
     #[test]
@@ -247,22 +261,36 @@ mod tests {
             (Button::DPadDown, 1),
             (Button::DPadLeft, 2),
             (Button::DPadRight, 3),
-            (Button::East, 4),
-            (Button::South, 5),
+            (Button::South, 4),
+            (Button::East, 5),
             (Button::North, 6),
             (Button::West, 7),
             (Button::Start, 8),
             (Button::LeftTrigger, 9),
         ] {
             assert_eq!(
-                map_guest_keys(|b| b == Button::Select || b == button, zero_axis),
+                map_guest_keys(|b| b == Button::LeftThumb || b == button, zero_axis),
                 [slot],
                 "{button:?} should map to slot {slot}"
             );
         }
+    }
+
+    #[test]
+    fn number_layer_suppresses_base_keys() {
+        // L3 + East is digit 6 (the shared OK/6 slot), not the right soft key.
+        assert_eq!(
+            map_guest_keys(|b| b == Button::LeftThumb || b == Button::East, zero_axis),
+            [keys::OK]
+        );
+        // L3 + North is digit 7, not the `*` key.
+        assert_eq!(
+            map_guest_keys(|b| b == Button::LeftThumb || b == Button::North, zero_axis),
+            [6]
+        );
         assert_eq!(
             map_guest_keys(
-                |b| b == Button::Select || b == Button::RightTrigger,
+                |b| b == Button::LeftThumb || b == Button::LeftTrigger,
                 zero_axis
             ),
             [9]
@@ -270,19 +298,20 @@ mod tests {
     }
 
     #[test]
-    fn number_layer_suppresses_normal_keys_and_select_is_pure_modifier() {
-        assert_eq!(
-            map_guest_keys(|b| b == Button::Select || b == Button::North, zero_axis),
-            [6]
-        );
-        assert!(map_guest_keys(|b| b == Button::Select, zero_axis).is_empty());
+    fn number_layer_ignores_unused_buttons() {
+        for button in UNUSED_BUTTONS.into_iter().filter(|b| *b != Button::Start) {
+            assert!(
+                map_guest_keys(|b| b == Button::LeftThumb || b == button, zero_axis).is_empty(),
+                "{button:?} must not be mapped in the number layer"
+            );
+        }
     }
 
     #[test]
     fn number_layer_directions_accept_the_sticks() {
         assert_eq!(
             map_guest_keys(
-                |b| b == Button::Select,
+                |b| b == Button::LeftThumb,
                 |axis| if axis == Axis::LeftStickY { 0.8 } else { 0.0 }
             ),
             [0]
@@ -290,52 +319,32 @@ mod tests {
     }
 
     #[test]
-    fn every_exposed_guest_key_is_reachable_from_the_pad() {
-        let buttons = [
-            Button::DPadUp,
-            Button::DPadDown,
-            Button::DPadLeft,
-            Button::DPadRight,
-            Button::South,
-            Button::East,
-            Button::North,
-            Button::West,
-            Button::Start,
-            Button::Select,
-            Button::LeftTrigger,
-            Button::RightTrigger,
-            Button::LeftTrigger2,
-            Button::RightTrigger2,
-            Button::LeftThumb,
-        ];
-        let mut reached = [false; 32];
-        for button in buttons {
-            let keys = map_guest_keys(|b| b == button, zero_axis);
-            for key in keys {
-                reached[key as usize] = true;
+    fn pad_has_exactly_one_entry_for_every_guest_key() {
+        let mut counts = [0usize; 32];
+        let base_buttons = PAD_BUTTONS
+            .into_iter()
+            .filter(|b| !matches!(b, Button::LeftThumb | Button::Start));
+        for button in base_buttons {
+            for slot in map_guest_keys(|b| b == button, zero_axis) {
+                counts[slot as usize] += 1;
             }
         }
-        let exposed = [
-            keys::UP,
-            keys::DOWN,
-            keys::LEFT,
-            keys::RIGHT,
-            keys::OK,
-            keys::SOFT_L,
-            keys::SOFT_R,
-            keys::MENU,
-            keys::HASH,
-            keys::STAR,
-        ];
-        for index in exposed {
-            assert!(reached[index as usize], "slot {index} not reachable");
+        for button in PAD_BUTTONS
+            .into_iter()
+            .filter(|b| !matches!(b, Button::LeftThumb))
+        {
+            for slot in map_guest_keys(|b| b == Button::LeftThumb || b == button, zero_axis) {
+                counts[slot as usize] += 1;
+            }
         }
-        // Digit slots 0-9 (except 5, already OK) are part of the number layer.
-        for slot in 0..10u8 {
-            let reached = buttons.iter().copied().any(|button| {
-                map_guest_keys(|b| b == Button::Select || b == button, zero_axis).contains(&slot)
-            });
-            assert!(reached, "digit slot {slot} not reachable");
+        for slot in ALL_GUEST_KEYS {
+            assert_eq!(counts[slot as usize], 1, "guest slot {slot}");
         }
+        let reached = counts
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, &count)| (count > 0).then_some(slot as u8))
+            .collect::<Vec<_>>();
+        assert_eq!(reached, ALL_GUEST_KEYS);
     }
 }

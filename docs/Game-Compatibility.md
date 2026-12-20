@@ -208,9 +208,9 @@ To continue to the upgrade-mode selector, use `--frames 555` and add
 `--press 500:10`. The option label is centered with a background sized
 to its two CJK glyphs.
 
-After dismissing the tutorial with **Z**, the battlefield waits at round 0.
-Press **H** in the standalone window or in RetroArch with Game Focus
-enabled. With a RetroPad in RetroArch, press **R2**. Both bindings send the
+After dismissing the tutorial with **X**, the battlefield waits at round 0.
+Press **A** in the standalone window or in RetroArch with Game Focus
+enabled. With a RetroPad in RetroArch, press **Y**. Both bindings send the
 phone keypad `#` and start the first enemy wave. The headless equivalent
 is key index 18.
 
@@ -222,7 +222,7 @@ sfa_headless <game.app> --frames 930 --press 120:10 --press 300:10 \
 ```
 
 Press **S** in the standalone window or in RetroArch with Game Focus
-enabled, or **L2** on RetroPad, to send the phone keypad `*` and open the
+enabled, or **X** on RetroPad, to send the phone keypad `*` and open the
 overview map. The headless equivalent is key index 20.
 
 Set `SF_SANGUO_TD8_APP` to the package path and run
@@ -238,9 +238,9 @@ to verify the `*` bindings on both frontends.
 
 ### Gold Miner (黄金矿工)
 
-Press **M** on the title screen to open the original New Game / Level
-Select menu. **Z** opens Options, where Start Game reaches the same menu.
-Press **Enter** on New Game to begin. RetroPad **L3** sends the Menu key.
+Press **Q** on the title screen to open the original New Game / Level
+Select menu. **X** opens Options, where Start Game reaches the same menu.
+Press **6** on New Game to begin. RetroPad **L** sends the Menu key.
 
 ```sh
 sfa_headless <game.app> --frames 90 --press 30:11 --press 65:5 --press 82:5
@@ -257,7 +257,7 @@ Embedded music and bitmap blocks use the shared LZ decoder. If an
 embedded stream is unreadable in guest memory, the decoder can retry
 with a relocation-free range from the original package.
 
-The left soft key (**Z**) accepts the music prompt. **Enter** opens the
+The left soft key (**X**) accepts the music prompt. **6** opens the
 main menu from the title and confirms **New Game**. The following replay
 reaches the first level and steers the ship right.
 
@@ -270,8 +270,8 @@ are on by default and this title tolerates them). The standalone frontend
 keeps servicing window messages during static frames, including the
 first-level loading screen.
 
-After the last life, press **Z** on the revive question. The game shows
-its own result notice. Press **Z** again to respawn in the current level.
+After the last life, press **X** on the revive question. The game shows
+its own result notice. Press **X** again to respawn in the current level.
 
 ```sh
 sfa_headless <game.app> --frames 316 --no-keys \
@@ -285,8 +285,8 @@ overlapping SDK state write.
 
 ### 新鬼吹灯 (Mengde pe)
 
-Press **X** at the title and **Z** to skip the intro. **M** opens the
-pause menu. Choose Continue with **Enter** or **Z**.
+Press **Z** at the title and **X** to skip the intro. **Q** opens the
+pause menu. Choose Continue with **6** or **X**.
 
 Replay a pause, a quick confirmation, and a step to the right.
 
@@ -299,7 +299,7 @@ Set `SF_GHOST_APP` to the package path and run
 `cargo test -p snowfishemu-core --test ghost_menu -- --ignored` to verify
 the menu layout, pause and resume, and movement after the first NPC
 dialogue. Walk beside the NPC marked with a question mark and press
-**Enter** to talk and advance each page. With the default offline settings,
+**6** to talk and advance each page. With the default offline settings,
 the game completes its legacy service check when the final page closes.
 
 ## Known gaps

@@ -130,21 +130,23 @@ EmulatorJS maps its RetroPad to the core's phone-keypad layout:
 
 | Input | Guest key |
 |-------|-----------|
-| Arrow keys | D-pad |
-| A / B / Start | OK |
-| X / L | Left soft key |
-| Y / R | Right soft key |
-| L2 | Phone keypad `*` |
-| R2 | Phone keypad `#` |
-| L3 (left stick click) | Menu |
-| Select (hold) + directions/face/Start | Number layer: digits 0-9 |
+| D-pad, left/right sticks | D-pad |
+| A (South) | Left soft key |
+| B (East) | Right soft key |
+| X (North) | Phone keypad `*` |
+| Y (West) | Phone keypad `#` |
+| L | Menu |
+| Hold L3 + D-pad/sticks | Number layer: digits 1-4 |
+| Hold L3 + A / B / X / Y | Number layer: digits 5-8 |
+| Hold L3 + Start | Number layer: digit 9 |
+| Hold L3 + L | Number layer: digit 0 |
 
-The default EmulatorJS keyboard bindings drive the same layout: the arrow
-keys move, `x`, `s` or Enter confirm (OK), `z` or `q` is the left soft key,
-`a` or `e` is the right soft key, and `v` is Select for the number layer.
-The exact keys are shown in EmulatorJS's own control settings. Touch
-controls and physical gamepads are provided by EmulatorJS and arrive
-through the libretro pointer and RetroPad devices.
+The core's direct keyboard layout mirrors the standalone frontend: the arrow
+keys move, `X`/`Z` are the left/right soft keys, `S` is `*`, `A` is `#`, `Q`
+is Menu, and digits `1`–`9`/`0` drive the numeric keypad (`6` is the shared
+OK/6 slot). The exact keys for EmulatorJS's own keyboard mapping are shown
+in its control settings. Touch controls and physical gamepads are provided
+by EmulatorJS and arrive through the libretro pointer and RetroPad devices.
 
 ## Saves
 

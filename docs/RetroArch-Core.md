@@ -53,7 +53,7 @@ frontend, resolved from the content path (see
 - Video output at 240x320 in the RGB888 pixel format
 - A 60 Hz frontend pacing rate; each presented frame advances the guest's
   millisecond UI clock, so titles pump their screens at their designed rates
-- RetroPad input handling with a number layer (see below)
+- RetroPad input handling with an L3 number layer (see below)
 - Keyboard input through `RETRO_DEVICE_KEYBOARD`, mirroring the standalone
   key map one-to-one (enable RetroArch's Game Focus so keys reach the core)
 - `.app` and self-contained `.zip` content loading with header validation
@@ -76,50 +76,60 @@ the standalone frontend:
 
 | Phone input | Keyboard |
 |---|---|
-| Numeric keypad | `0`–`9` |
-| Direction pad | Arrow keys (digits 3/5/7/9 drive the same guest indices) |
-| Confirm | Enter (digit 6 drives the same guest index) |
-| Left soft key | `Z` |
-| Right soft key | `X` |
-| Menu | `M` |
-| Phone keypad `#` | `H` |
+| Numeric keypad | `0`–`9` (`6` is the shared OK/6 slot) |
+| Direction pad | Arrow keys |
+| Left soft key | `X` |
+| Right soft key | `Z` |
+| Menu | `Q` |
+| Phone keypad `#` | `A` |
 | Phone keypad `*` | `S` |
 
+On this phone OK shares its guest slot with digit 6, so the `6` key is the
+single keyboard entry for both confirm and digit 6. Enter, W and RShift are
+unused; every guest slot has exactly one physical key, with no aliases.
+
 **Enable Game Focus first** (default: Scroll Lock). RetroArch binds the
-keyboard to its own hotkeys and RetroPad by default, which captures keys
-before the core sees them; Game Focus suspends those bindings so
-keystrokes reach the core. Alternatively, unbind the conflicting
-keyboard-to-RetroPad and hotkey bindings.
+keyboard to its own hotkeys by default, which captures keys before the core
+sees them; Game Focus suspends those bindings so keystrokes reach the core.
+Alternatively, unbind the conflicting hotkey bindings.
 
-Keyboard and RetroPad combine as a logical OR per key, so either device can
-hold a key at any time.
+Keyboard and RetroPad combine as a logical OR (plain union) per key, so
+either device can hold a key at any time. RetroArch's default
+keyboard-to-RetroPad bindings match the direct keyboard table: X → A → left
+soft key, Z → B → right soft key, S → X → `*`, A → Y → `#`, Q → L → Menu,
+arrows → D-pad, and Enter → Start (unused in the base layer). Whether a key
+reaches the core as keyboard or as RetroPad, it therefore produces the same
+guest key, so no conflict resolution is needed.
 
-In 反恐精英, dismiss the revive result with the right soft key (**X** on
-the keyboard or **Y** / **R** on RetroPad) to return to the mission.
+In 反恐精英, dismiss the revive result with the right soft key (**Z** on
+the keyboard or **B** on RetroPad) to return to the mission.
 
 ## RetroPad Button Mapping
 
-The guest keys include directions, OK (confirm), the two soft keys, Menu,
-the phone keypad `#` and `*`, and the numeric layer.
+The guest keys include directions, the two soft keys, Menu, the phone keypad
+`#` and `*`, and the 19-key numeric layer. Either physical pad or libretro
+RetroPad uses this same layout.
 
 | RetroPad Button | Guest key | Action |
 |---|---|---|
-| D-Pad Up / Left / Right / Down | Up / Left / Right / Down | Direction pad |
-| A (SNES East) / B (SNES South) / Start | OK | Confirm |
-| X (SNES North) / L (left shoulder) | Left soft key | Left soft key |
-| Y (SNES West) / R (right shoulder) | Right soft key | Right soft key |
-| L2 | `*` | Opens the overview map in 三国危城无双 |
-| R2 | `#` | Starts the next enemy wave in 三国危城无双 |
-| L3 (left stick click) | Menu | Opens the pause menu in 新鬼吹灯 |
-| Select + D-Pad Up / Down / Left / Right | 1 / 2 / 3 / 4 | Number layer (Select held) |
-| Select + A / B / X / Y | 5 / 6 / 7 / 8 | Number layer (Select held) |
-| Select + Start | 9 | Number layer (Select held) |
-| Select + L or R | 0 | Number layer (Select held) |
+| D-Pad Up / Left / Right / Down (or sticks) | Up / Left / Right / Down | Direction pad |
+| A (South) | Left soft key | Left soft key |
+| B (East) | Right soft key | Right soft key |
+| X (North) | `*` | Opens the overview map in 三国危城无双 |
+| Y (West) | `#` | Starts the next enemy wave in 三国危城无双 |
+| L (left shoulder) | Menu | Opens the pause menu in 新鬼吹灯 |
+| Hold L3 + D-Pad Up / Down / Left / Right | 1 / 2 / 3 / 4 | Number layer (L3 held) |
+| Hold L3 + A / B / X / Y | 5 / 6 / 7 / 8 | Number layer (L3 held) |
+| Hold L3 + Start | 9 | Number layer (L3 held) |
+| Hold L3 + L | 0 | Number layer (L3 held) |
 
-The last four rows are the **number layer**: hold **Select** as a modifier
-and the chords above type the numeric keypad (guest keys 0–9). While Select
-is held the other pad keys are suppressed; release it to restore the normal
-mapping.
+The last four rows are the **number layer**: hold **L3** (left stick click)
+as a pure modifier and the chords above type the numeric keypad (guest keys
+0–9). While L3 is held the base pad keys are suppressed and L3 alone sends
+nothing; release it to restore the normal mapping. Start is unused in the
+base layer, and R, Select, L2, R2 and R3 are unused. Because OK shares its
+guest slot with digit 6, the pad's only entry for that slot is L3 + B
+(digit 6); there is no separate confirm button.
 
 ## Timing
 
