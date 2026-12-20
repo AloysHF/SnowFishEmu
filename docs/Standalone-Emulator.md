@@ -47,6 +47,7 @@ snowfishemu [OPTIONS] <PATH>
 | `--screenshot-frames <COUNT>` | integer | `30` | Frames to run before capturing. |
 | `--press <FRAME:KEY>` | `FRAME:KEY` (repeatable) | — | Scripted phone-key press at an exact frame, using the core's key indices (10 = left soft key, 5 = OK, 25 = right soft key). Headless and screenshot runs only. |
 | `--virtual-keypad` | flag | off | Draw an on-screen phone keypad below the game and click it with the mouse. |
+| `--remap <GUEST_KEY:KEY>` | `GUEST_KEY:KEY` (repeatable) | — | Remap a guest key to a host key. |
 | `-v, --verbose` | flag | off | Enable debug logging. |
 
 The offline startup switches are on by default, so every title launches
@@ -132,6 +133,25 @@ Select is a pure modifier: while held the normal pad keys are suppressed and
 the chords type the numeric keypad. See the
 [RetroArch Core](RetroArch-Core.md#retropad-button-mapping) guide for the same
 mapping in the libretro frontend.
+
+### Key remapping
+
+The `--remap` option rebinds a guest key to any host key using
+`GUEST_KEY:KEY` syntax. Guest key names are `0`–`9`, `q` (left soft key),
+`e` (right soft key), `enter` (OK), `left`, `right`, `up`, `down`, `n`
+(`*`), `m` (`#`), and `menu`; host keys use names such as `space`, `x`,
+`f1`, or `backspace`. Escape is always reserved for exiting. Because OK
+shares its guest key with digit 6 on this phone, `enter` and `6` name the
+same guest key and remapping either rebinds both:
+
+```bash
+# Confirm with Space instead of Enter
+snowfishemu path/to/game.app --remap enter:space
+
+# Put the dpad on WASD and bind Menu to Tab
+snowfishemu path/to/game.app --remap up:w --remap down:s --remap left:a --remap right:d \
+  --remap menu:tab
+```
 
 ## Virtual Keypad
 

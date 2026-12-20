@@ -1,0 +1,378 @@
+//! Standalone keyboard-to-guest-key mapping.
+//!
+//! The layout and `--remap GUEST_KEY:KEY` syntax match CoolbarEmu: arrows
+//! move, Enter confirms, Z/X are the soft keys, and the number row drives
+//! the digits. On this phone the arrows share codes with digits 3/5/7/9 and
+//! OK shares its guest key with digit 6.
+
+use std::str::FromStr;
+
+use minifb::Key;
+
+use crate::keys;
+
+const DEFAULT_KEY_MAP: &[(u8, &[Key])] = &[
+    (keys::UP, &[Key::Up]),
+    (keys::DOWN, &[Key::Down]),
+    (keys::LEFT, &[Key::Left]),
+    (keys::RIGHT, &[Key::Right]),
+    // OK shares its guest key with digit 6; remapping enters rebinds both.
+    (keys::OK, &[Key::Enter, Key::Key6]),
+    (keys::SOFT_L, &[Key::Z]),
+    (keys::SOFT_R, &[Key::X]),
+    (keys::MENU, &[Key::M]),
+    (keys::HASH, &[Key::H]),
+    (keys::STAR, &[Key::S]),
+    (0, &[Key::Key1]),
+    (1, &[Key::Key2]),
+    (2, &[Key::Key3]),
+    (3, &[Key::Key4]),
+    (4, &[Key::Key5]),
+    (6, &[Key::Key7]),
+    (7, &[Key::Key8]),
+    (8, &[Key::Key9]),
+    (9, &[Key::Key0]),
+];
+
+/// One `--remap GUEST_KEY:KEY` entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct RemapSpec {
+    guest_key: u8,
+    key: Key,
+}
+
+impl std::fmt::Display for RemapSpec {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            formatter,
+            "{}:{}",
+            guest_key_name(self.guest_key),
+            key_name(self.key)
+        )
+    }
+}
+
+impl FromStr for RemapSpec {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        let (guest_key, key) = value
+            .split_once(':')
+            .ok_or_else(|| "expected GUEST_KEY:KEY, for example enter:space".to_string())?;
+        let guest_key = parse_guest_key(guest_key.trim())?;
+        let key = parse_key(key.trim())?;
+        Ok(Self { guest_key, key })
+    }
+}
+
+/// Maps host keyboard state onto guest key slots using the default table
+/// plus any user-supplied remappings.
+pub(crate) struct KeyboardMapper {
+    mappings: Vec<(u8, Vec<Key>)>,
+}
+
+impl KeyboardMapper {
+    pub(crate) fn new(remappings: &[RemapSpec]) -> Self {
+        let mut mappings: Vec<(u8, Vec<Key>)> = DEFAULT_KEY_MAP
+            .iter()
+            .map(|&(guest_key, keys)| (guest_key, keys.to_vec()))
+            .collect();
+        for remapping in remappings {
+            if let Some((_, keys)) = mappings
+                .iter_mut()
+                .find(|(guest_key, _)| *guest_key == remapping.guest_key)
+            {
+                keys.clear();
+                keys.push(remapping.key);
+            }
+        }
+        Self { mappings }
+    }
+
+    /// Guest key slots currently held on the host keyboard.
+    pub(crate) fn pressed_slots(&self, is_key_down: impl Fn(Key) -> bool) -> [bool; 32] {
+        let mut pressed = [false; 32];
+        for &(slot, ref host_keys) in &self.mappings {
+            if host_keys.iter().any(|&key| is_key_down(key)) {
+                pressed[usize::from(slot)] = true;
+            }
+        }
+        pressed
+    }
+}
+
+fn parse_guest_key(name: &str) -> Result<u8, String> {
+    match name.to_ascii_lowercase().as_str() {
+        "0" => Ok(9),
+        "1" => Ok(0),
+        "2" => Ok(1),
+        "3" => Ok(2),
+        "4" => Ok(3),
+        "5" => Ok(4),
+        "6" => Ok(keys::OK),
+        "7" => Ok(6),
+        "8" => Ok(7),
+        "9" => Ok(8),
+        "q" => Ok(keys::SOFT_L),
+        "e" => Ok(keys::SOFT_R),
+        "enter" => Ok(keys::OK),
+        "left" => Ok(keys::LEFT),
+        "right" => Ok(keys::RIGHT),
+        "up" => Ok(keys::UP),
+        "down" => Ok(keys::DOWN),
+        "n" => Ok(keys::STAR),
+        "m" => Ok(keys::HASH),
+        "menu" => Ok(keys::MENU),
+        _ => Err(format!(
+            "unknown guest key '{name}'; expected 0-9, q, e, enter, left, right, up, down, n, m, or menu"
+        )),
+    }
+}
+
+fn guest_key_name(guest_key: u8) -> &'static str {
+    match guest_key {
+        0 => "1",
+        1 => "2",
+        2 => "3",
+        3 => "4",
+        4 => "5",
+        keys::OK => "enter",
+        6 => "7",
+        7 => "8",
+        8 => "9",
+        9 => "0",
+        keys::SOFT_L => "q",
+        keys::SOFT_R => "e",
+        keys::LEFT => "left",
+        keys::RIGHT => "right",
+        keys::UP => "up",
+        keys::DOWN => "down",
+        keys::STAR => "n",
+        keys::HASH => "m",
+        keys::MENU => "menu",
+        _ => "?",
+    }
+}
+
+fn key_name(key: Key) -> &'static str {
+    match key {
+        Key::Key0 => "0",
+        Key::Key1 => "1",
+        Key::Key2 => "2",
+        Key::Key3 => "3",
+        Key::Key4 => "4",
+        Key::Key5 => "5",
+        Key::Key6 => "6",
+        Key::Key7 => "7",
+        Key::Key8 => "8",
+        Key::Key9 => "9",
+        Key::A => "a",
+        Key::B => "b",
+        Key::C => "c",
+        Key::D => "d",
+        Key::E => "e",
+        Key::F => "f",
+        Key::G => "g",
+        Key::H => "h",
+        Key::I => "i",
+        Key::J => "j",
+        Key::K => "k",
+        Key::L => "l",
+        Key::M => "m",
+        Key::N => "n",
+        Key::O => "o",
+        Key::P => "p",
+        Key::Q => "q",
+        Key::R => "r",
+        Key::S => "s",
+        Key::T => "t",
+        Key::U => "u",
+        Key::V => "v",
+        Key::W => "w",
+        Key::X => "x",
+        Key::Y => "y",
+        Key::Z => "z",
+        Key::F1 => "f1",
+        Key::F2 => "f2",
+        Key::F3 => "f3",
+        Key::F4 => "f4",
+        Key::F5 => "f5",
+        Key::F6 => "f6",
+        Key::F7 => "f7",
+        Key::F8 => "f8",
+        Key::F9 => "f9",
+        Key::F10 => "f10",
+        Key::F11 => "f11",
+        Key::F12 => "f12",
+        Key::Up => "up",
+        Key::Down => "down",
+        Key::Left => "left",
+        Key::Right => "right",
+        Key::Space => "space",
+        Key::Enter => "enter",
+        Key::Backspace => "backspace",
+        Key::Tab => "tab",
+        Key::Delete => "delete",
+        Key::Home => "home",
+        Key::End => "end",
+        Key::PageUp => "pageup",
+        Key::PageDown => "pagedown",
+        Key::LeftShift => "leftshift",
+        Key::RightShift => "rightshift",
+        Key::LeftCtrl => "leftctrl",
+        Key::RightCtrl => "rightctrl",
+        Key::LeftAlt => "leftalt",
+        Key::RightAlt => "rightalt",
+        _ => "?",
+    }
+}
+
+fn parse_key(name: &str) -> Result<Key, String> {
+    let normalized = name.to_ascii_lowercase();
+    let key = match normalized.as_str() {
+        "a" => Key::A,
+        "b" => Key::B,
+        "c" => Key::C,
+        "d" => Key::D,
+        "e" => Key::E,
+        "f" => Key::F,
+        "g" => Key::G,
+        "h" => Key::H,
+        "i" => Key::I,
+        "j" => Key::J,
+        "k" => Key::K,
+        "l" => Key::L,
+        "m" => Key::M,
+        "n" => Key::N,
+        "o" => Key::O,
+        "p" => Key::P,
+        "q" => Key::Q,
+        "r" => Key::R,
+        "s" => Key::S,
+        "t" => Key::T,
+        "u" => Key::U,
+        "v" => Key::V,
+        "w" => Key::W,
+        "x" => Key::X,
+        "y" => Key::Y,
+        "z" => Key::Z,
+        "0" => Key::Key0,
+        "1" => Key::Key1,
+        "2" => Key::Key2,
+        "3" => Key::Key3,
+        "4" => Key::Key4,
+        "5" => Key::Key5,
+        "6" => Key::Key6,
+        "7" => Key::Key7,
+        "8" => Key::Key8,
+        "9" => Key::Key9,
+        "f1" => Key::F1,
+        "f2" => Key::F2,
+        "f3" => Key::F3,
+        "f4" => Key::F4,
+        "f5" => Key::F5,
+        "f6" => Key::F6,
+        "f7" => Key::F7,
+        "f8" => Key::F8,
+        "f9" => Key::F9,
+        "f10" => Key::F10,
+        "f11" => Key::F11,
+        "f12" => Key::F12,
+        "up" => Key::Up,
+        "down" => Key::Down,
+        "left" => Key::Left,
+        "right" => Key::Right,
+        "space" => Key::Space,
+        "enter" | "return" => Key::Enter,
+        "backspace" => Key::Backspace,
+        "tab" => Key::Tab,
+        "delete" => Key::Delete,
+        "home" => Key::Home,
+        "end" => Key::End,
+        "pageup" => Key::PageUp,
+        "pagedown" => Key::PageDown,
+        "leftshift" => Key::LeftShift,
+        "rightshift" => Key::RightShift,
+        "leftctrl" => Key::LeftCtrl,
+        "rightctrl" => Key::RightCtrl,
+        "leftalt" => Key::LeftAlt,
+        "rightalt" => Key::RightAlt,
+        "escape" | "esc" => {
+            return Err("escape is reserved for exiting the standalone emulator".to_string());
+        }
+        _ => return Err(format!("unknown key '{name}'")),
+    };
+    Ok(key)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn remap(value: &str) -> RemapSpec {
+        value.parse().unwrap()
+    }
+
+    fn pressed_slots(mapper: &KeyboardMapper, is_key_down: impl Fn(Key) -> bool) -> Vec<u8> {
+        mapper
+            .pressed_slots(is_key_down)
+            .iter()
+            .enumerate()
+            .filter_map(|(slot, &pressed)| pressed.then_some(slot as u8))
+            .collect()
+    }
+
+    #[test]
+    fn default_mapping_covers_all_guest_keys() {
+        let mapper = KeyboardMapper::new(&[]);
+        let mut expected: Vec<u8> = DEFAULT_KEY_MAP
+            .iter()
+            .map(|&(guest_key, _)| guest_key)
+            .collect();
+        expected.sort_unstable();
+        assert_eq!(pressed_slots(&mapper, |_| true), expected);
+    }
+
+    #[test]
+    fn remapping_replaces_the_default_keys() {
+        let mapper = KeyboardMapper::new(&[remap("enter:space")]);
+        assert_eq!(pressed_slots(&mapper, |key| key == Key::Space), [keys::OK]);
+        assert!(pressed_slots(&mapper, |key| key == Key::Enter).is_empty());
+        assert!(pressed_slots(&mapper, |key| key == Key::Key6).is_empty());
+    }
+
+    #[test]
+    fn digit_six_aliases_the_shared_enter_guest_key() {
+        let mapper = KeyboardMapper::new(&[remap("6:space")]);
+        assert_eq!(pressed_slots(&mapper, |key| key == Key::Space), [keys::OK]);
+        assert!(pressed_slots(&mapper, |key| key == Key::Enter).is_empty());
+    }
+
+    #[test]
+    fn last_duplicate_remapping_wins() {
+        let mapper = KeyboardMapper::new(&[remap("enter:space"), remap("enter:backspace")]);
+        assert!(pressed_slots(&mapper, |key| key == Key::Space).is_empty());
+        assert_eq!(
+            pressed_slots(&mapper, |key| key == Key::Backspace),
+            [keys::OK]
+        );
+    }
+
+    #[test]
+    fn parser_accepts_all_guest_key_names() {
+        for name in [
+            "0", "1", "9", "q", "e", "enter", "left", "right", "up", "down", "n", "m", "menu",
+        ] {
+            assert!(format!("{name}:space").parse::<RemapSpec>().is_ok());
+        }
+    }
+
+    #[test]
+    fn parser_rejects_invalid_specs_and_reserved_escape() {
+        assert!("enter".parse::<RemapSpec>().is_err());
+        assert!("a:space".parse::<RemapSpec>().is_err());
+        assert!("enter:not-a-key".parse::<RemapSpec>().is_err());
+        assert!("enter:escape".parse::<RemapSpec>().is_err());
+        assert!("enter:esc".parse::<RemapSpec>().is_err());
+    }
+}

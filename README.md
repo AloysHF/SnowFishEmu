@@ -120,7 +120,9 @@ snowfishemu <path/to/game.app> [--scale N]
 
 Pass `--virtual-keypad` to draw a clickable phone keypad below the game
 screen (see the [Standalone Emulator](docs/Standalone-Emulator.md#virtual-keypad)
-guide).
+guide). Rebind any guest key with a repeatable `--remap GUEST_KEY:KEY`
+option, for example `--remap enter:space`; guest key names are `0`–`9`, `q`,
+`e`, `enter`, `left`, `right`, `up`, `down`, `n`, `m` and `menu`.
 
 The offline startup answers (registered-handset purchase service, local
 HTTP transactions) are on by default, so every title launches with the

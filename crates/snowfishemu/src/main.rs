@@ -15,6 +15,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 mod gamepad;
+mod input;
+use input::{KeyboardMapper, RemapSpec};
 
 /// MTK key codes for the frontend's key map, mirroring the platform's
 /// logical indices (see core::machine::KEY_MAP for index → code).
@@ -76,6 +78,9 @@ struct Args {
     /// presses on it.
     #[arg(long)]
     virtual_keypad: bool,
+    /// Remap a guest key in GUEST_KEY:KEY format.
+    #[arg(long = "remap", value_name = "GUEST_KEY:KEY")]
+    remappings: Vec<RemapSpec>,
     /// Enable verbose logging.
     #[arg(short, long)]
     verbose: bool,
@@ -182,6 +187,7 @@ fn main() -> Result<()> {
     let mut audio_output = StandaloneAudio::try_new();
     let mut keypad = KeypadHold::new();
     let mut key_state = [false; 32];
+    let keyboard = KeyboardMapper::new(&args.remappings);
     let mut gamepad = gamepad::GamepadMapper::new();
     let mut frame_start = std::time::Instant::now();
     while window.is_open() && !window.is_key_down(minifb::Key::Escape) {
@@ -191,8 +197,9 @@ fn main() -> Result<()> {
             None
         });
         let pad_keys = gamepad.pressed_keys();
+        let keyboard_slots = keyboard.pressed_slots(|key| window.is_key_down(key));
         pump_keys(
-            |key| window.is_key_down(key),
+            &keyboard_slots,
             &mut machine,
             keypad.held(),
             &pad_keys,
@@ -410,40 +417,13 @@ fn present_frame(
 /// diff, so a key shared by several sources (OK and digit 6) is released only
 /// when none of them holds it.
 fn pump_keys(
-    is_key_down: impl Fn(minifb::Key) -> bool,
+    keyboard: &[bool; 32],
     machine: &mut SnowFishMachine,
     keypad: Option<u8>,
     pad_keys: &[u8],
     state: &mut [bool; 32],
 ) -> Result<()> {
-    const MAP: &[(minifb::Key, u8)] = &[
-        (minifb::Key::Up, keys::UP),
-        (minifb::Key::Down, keys::DOWN),
-        (minifb::Key::Left, keys::LEFT),
-        (minifb::Key::Right, keys::RIGHT),
-        (minifb::Key::Enter, keys::OK),
-        (minifb::Key::Z, keys::SOFT_L),
-        (minifb::Key::X, keys::SOFT_R),
-        (minifb::Key::M, keys::MENU),
-        (minifb::Key::H, keys::HASH),
-        (minifb::Key::S, keys::STAR),
-        (minifb::Key::Key1, 0),
-        (minifb::Key::Key2, 1),
-        (minifb::Key::Key3, 2),
-        (minifb::Key::Key4, 3),
-        (minifb::Key::Key5, 4),
-        (minifb::Key::Key6, 5),
-        (minifb::Key::Key7, 6),
-        (minifb::Key::Key8, 7),
-        (minifb::Key::Key9, 8),
-        (minifb::Key::Key0, 9),
-    ];
-    let mut pressed = [false; 32];
-    for (key, index) in MAP {
-        if is_key_down(*key) {
-            pressed[*index as usize] = true;
-        }
-    }
+    let mut pressed = *keyboard;
     for &index in pad_keys {
         pressed[index as usize] = true;
     }
@@ -581,21 +561,16 @@ mod tests {
 
         let confirms = [120, 300, 350, 400, 450, 500, 555, 605, 655, 705, 755, 805];
         let mut key_state = [false; 32];
+        let keyboard = KeyboardMapper::new(&[]);
         let mut replay_to = |machine: &mut SnowFishMachine, end| {
             while machine.frame_count() < end {
                 let frame = machine.frame_count();
-                pump_keys(
-                    |key| match key {
-                        minifb::Key::Z => confirms.contains(&frame),
-                        minifb::Key::H => frame == 830,
-                        _ => false,
-                    },
-                    machine,
-                    None,
-                    &[],
-                    &mut key_state,
-                )
-                .unwrap();
+                let slots = keyboard.pressed_slots(|key| match key {
+                    minifb::Key::Z => confirms.contains(&frame),
+                    minifb::Key::H => frame == 830,
+                    _ => false,
+                });
+                pump_keys(&slots, machine, None, &[], &mut key_state).unwrap();
                 machine.run_frame(DEFAULT_INSTRUCTION_LIMIT).unwrap();
             }
         };
@@ -634,21 +609,16 @@ mod tests {
             machine.boot(DEFAULT_INSTRUCTION_LIMIT).unwrap();
             let confirms = [120, 300, 350, 400, 450, 500, 555, 605, 655, 705, 755, 805];
             let mut key_state = [false; 32];
+            let keyboard = KeyboardMapper::new(&[]);
             let mut replay_to = |machine: &mut SnowFishMachine, end| {
                 while machine.frame_count() < end {
                     let frame = machine.frame_count();
-                    pump_keys(
-                        |key| match key {
-                            minifb::Key::Z => confirms.contains(&frame),
-                            minifb::Key::S => press_star && frame == 900,
-                            _ => false,
-                        },
-                        machine,
-                        None,
-                        &[],
-                        &mut key_state,
-                    )
-                    .unwrap();
+                    let slots = keyboard.pressed_slots(|key| match key {
+                        minifb::Key::Z => confirms.contains(&frame),
+                        minifb::Key::S => press_star && frame == 900,
+                        _ => false,
+                    });
+                    pump_keys(&slots, machine, None, &[], &mut key_state).unwrap();
                     machine.run_frame(DEFAULT_INSTRUCTION_LIMIT).unwrap();
                 }
             };
@@ -668,6 +638,29 @@ mod tests {
         assert!(
             with_star > 20_000,
             "S opens the overview map: {with_star} pixels"
+        );
+    }
+
+    #[test]
+    fn parses_key_remappings() {
+        let args = Args::try_parse_from([
+            "snowfishemu",
+            "game.app",
+            "--remap",
+            "enter:space",
+            "--remap",
+            "up:w",
+        ])
+        .unwrap();
+
+        assert_eq!(args.remappings.len(), 2);
+        assert_eq!(args.remappings[0].to_string(), "enter:space");
+    }
+
+    #[test]
+    fn rejects_invalid_key_remappings() {
+        assert!(
+            Args::try_parse_from(["snowfishemu", "game.app", "--remap", "enter:escape"]).is_err()
         );
     }
 
