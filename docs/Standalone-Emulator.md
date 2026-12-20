@@ -1,7 +1,7 @@
 # Standalone Emulator
 
 This guide covers building and running the standalone `snowfishemu` binary,
-loading applications, keyboard controls, the offline startup switches, the
+loading applications, keyboard and gamepad controls, the offline startup switches, the
 headless harness, and all command-line options.
 
 ## Supported Platforms
@@ -109,6 +109,28 @@ notes.
 On this phone the arrow directions share keys with digits 3/5/7/9 and OK
 with digit 6, so the digit keys drive the same guest indices as the arrows.
 
+A connected physical gamepad uses the same RetroPad layout as the libretro
+core. Keyboard, gamepad and the optional keypad dock combine as a logical OR
+per guest key:
+
+| RetroPad Input | Phone Input |
+| --- | --- |
+| D-pad, left/right sticks | Direction pad |
+| A / B / Start | OK |
+| X / L | Left soft key |
+| Y / R | Right soft key |
+| L2 | Menu |
+| R2 | Phone keypad `#` |
+| Hold Select + D-pad/sticks | Number layer: digits 1–4 (up, down, left, right) |
+| Hold Select + A / B / X / Y | Number layer: digits 5 / 6 / 7 / 8 |
+| Hold Select + Start | Number layer: digit 9 |
+| Hold Select + L / R | Number layer: digit 0 |
+
+Select is a pure modifier: while held the normal pad keys are suppressed and
+the chords type the numeric keypad. See the
+[RetroArch Core](RetroArch-Core.md#retropad-button-mapping) guide for the same
+mapping in the libretro frontend.
+
 ## Virtual Keypad
 
 Start the emulator with `--virtual-keypad` to draw a phone-style keypad
@@ -122,8 +144,8 @@ The window grows to fit the dock. Clicking a key with the left mouse button
 presses the matching guest key and holds it while the pointer stays on the
 button, so directions and other holds behave like the keyboard. The dock
 covers the soft keys, directions, OK, the T9 digits, Menu and `#`; the
-keyboard keeps working alongside it. The dock leaves out a `*` key because
-this phone has none mapped.
+keyboard and a connected gamepad keep working alongside it. The dock leaves
+out a `*` key because this phone has none mapped.
 
 ## Offline Startup
 

@@ -14,6 +14,8 @@ use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+mod gamepad;
+
 /// MTK key codes for the frontend's key map, mirroring the platform's
 /// logical indices (see core::machine::KEY_MAP for index → code).
 mod keys {
@@ -179,6 +181,7 @@ fn main() -> Result<()> {
     let mut audio_output = StandaloneAudio::try_new();
     let mut keypad = KeypadHold::new();
     let mut key_state = [false; 32];
+    let mut gamepad = gamepad::GamepadMapper::new();
     let mut frame_start = std::time::Instant::now();
     while window.is_open() && !window.is_key_down(minifb::Key::Escape) {
         keypad.set(if args.virtual_keypad {
@@ -186,10 +189,12 @@ fn main() -> Result<()> {
         } else {
             None
         });
+        let pad_keys = gamepad.pressed_keys();
         pump_keys(
             |key| window.is_key_down(key),
             &mut machine,
             keypad.held(),
+            &pad_keys,
             &mut key_state,
         )?;
 
@@ -398,15 +403,16 @@ fn present_frame(
     update_window(pixels)
 }
 
-/// Sends press/release edges for the mapped keys and the held keypad key.
+/// Sends press/release edges for the mapped keys, gamepad and held keypad key.
 ///
-/// Keyboard and dock combine into one per-index state before the diff, so a
-/// key shared by both (OK and digit 6) is released only when neither source
-/// holds it.
+/// Keyboard, gamepad and dock combine into one per-index state before the
+/// diff, so a key shared by several sources (OK and digit 6) is released only
+/// when none of them holds it.
 fn pump_keys(
     is_key_down: impl Fn(minifb::Key) -> bool,
     machine: &mut SnowFishMachine,
     keypad: Option<u8>,
+    pad_keys: &[u8],
     state: &mut [bool; 32],
 ) -> Result<()> {
     const MAP: &[(minifb::Key, u8)] = &[
@@ -435,6 +441,9 @@ fn pump_keys(
         if is_key_down(*key) {
             pressed[*index as usize] = true;
         }
+    }
+    for &index in pad_keys {
+        pressed[index as usize] = true;
     }
     if let Some(index) = keypad {
         pressed[index as usize] = true;
@@ -581,6 +590,7 @@ mod tests {
                     },
                     machine,
                     None,
+                    &[],
                     &mut key_state,
                 )
                 .unwrap();

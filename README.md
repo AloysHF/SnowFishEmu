@@ -112,7 +112,7 @@ See the [Standalone Emulator](docs/Standalone-Emulator.md) guide for
 installation, keyboard controls, offline startup switches, resource files,
 the headless harness, and all command-line options.
 
-Standalone (240x320 window, keyboard controls):
+Standalone (240x320 window, keyboard and gamepad controls):
 
 ```sh
 snowfishemu <path/to/game.app> [--scale N]
@@ -301,10 +301,11 @@ RetroPad controls (in addition to the keyboard controls above):
 
 | RetroPad | Phone control |
 |---|---|
-| D-pad | D-pad (left stick also works) |
+| D-pad | D-pad (left/right sticks also work) |
 | A / B / Start | OK |
 | X / L | Left soft key |
 | Y / R | Right soft key |
+| L2 | Menu |
 | R2 | Phone keypad `#` |
 | Select (hold) + D-pad | Number layer: digits 1-4 |
 | Select (hold) + A / B / X / Y | Number layer: digits 5-8 |
