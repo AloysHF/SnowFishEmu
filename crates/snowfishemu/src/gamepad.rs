@@ -3,7 +3,8 @@
 //! The layout mirrors the libretro core's RetroPad mapping one-to-one: D-pad
 //! and sticks move, South/East/Start confirm, North plus the left shoulder is
 //! the left soft key, West plus the right shoulder is the right soft key, L2
-//! opens Menu, R2 sends `#`, and holding Select engages the number layer.
+//! sends `*`, R2 sends `#`, L3 opens Menu, and holding Select engages the
+//! number layer.
 
 use gilrs::{Axis, Button, EventType, Gilrs};
 
@@ -140,12 +141,15 @@ fn map_guest_keys(is_pressed: impl Fn(Button) -> bool, axis: impl Fn(Axis) -> f3
     if is_pressed(Button::West) || is_pressed(Button::RightTrigger) {
         keys.push(keys::SOFT_R);
     }
-    // L2 opens Menu on this handset; R2 sends the phone keypad #.
+    // L2 sends `*`, R2 sends `#`; L3 (left stick click) opens Menu.
     if is_pressed(Button::LeftTrigger2) {
-        keys.push(keys::MENU);
+        keys.push(keys::STAR);
     }
     if is_pressed(Button::RightTrigger2) {
         keys.push(keys::HASH);
+    }
+    if is_pressed(Button::LeftThumb) {
+        keys.push(keys::MENU);
     }
     keys
 }
@@ -221,14 +225,18 @@ mod tests {
     }
 
     #[test]
-    fn triggers_map_to_menu_and_hash() {
+    fn triggers_map_to_star_hash_and_menu() {
         assert_eq!(
             map_guest_keys(|b| b == Button::LeftTrigger2, zero_axis),
-            [keys::MENU]
+            [keys::STAR]
         );
         assert_eq!(
             map_guest_keys(|b| b == Button::RightTrigger2, zero_axis),
             [keys::HASH]
+        );
+        assert_eq!(
+            map_guest_keys(|b| b == Button::LeftThumb, zero_axis),
+            [keys::MENU]
         );
     }
 
@@ -298,6 +306,7 @@ mod tests {
             Button::RightTrigger,
             Button::LeftTrigger2,
             Button::RightTrigger2,
+            Button::LeftThumb,
         ];
         let mut reached = [false; 32];
         for button in buttons {
@@ -316,6 +325,7 @@ mod tests {
             keys::SOFT_R,
             keys::MENU,
             keys::HASH,
+            keys::STAR,
         ];
         for index in exposed {
             assert!(reached[index as usize], "slot {index} not reachable");

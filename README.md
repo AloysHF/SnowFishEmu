@@ -137,9 +137,11 @@ opt-outs.
 | X | Right soft key |
 | M | Menu |
 | H | Phone keypad `#` |
+| S | Phone keypad `*` |
 
 In 三国危城无双, press **Z** through the tutorial. When the battlefield
-shows round 0, press **H** to start the first enemy wave.
+shows round 0, press **H** to start the first enemy wave, and press **S**
+to open the overview map.
 
 In 反恐精英, confirm the revive prompt and use the right soft key (**X**
 in the standalone window) on the result screen to return to the mission.
@@ -305,8 +307,9 @@ RetroPad controls (in addition to the keyboard controls above):
 | A / B / Start | OK |
 | X / L | Left soft key |
 | Y / R | Right soft key |
-| L2 | Menu |
+| L2 | Phone keypad `*` |
 | R2 | Phone keypad `#` |
+| L3 (left stick click) | Menu |
 | Select (hold) + D-pad | Number layer: digits 1-4 |
 | Select (hold) + A / B / X / Y | Number layer: digits 5-8 |
 | Select (hold) + Start | Number layer: digit 9 |

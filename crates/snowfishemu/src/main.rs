@@ -27,6 +27,7 @@ mod keys {
     pub const SOFT_L: u8 = 10;
     pub const MENU: u8 = 11;
     pub const HASH: u8 = 18;
+    pub const STAR: u8 = 20;
     pub const SOFT_R: u8 = 25;
     pub const OK: u8 = 5;
 }
@@ -425,6 +426,7 @@ fn pump_keys(
         (minifb::Key::X, keys::SOFT_R),
         (minifb::Key::M, keys::MENU),
         (minifb::Key::H, keys::HASH),
+        (minifb::Key::S, keys::STAR),
         (minifb::Key::Key1, 0),
         (minifb::Key::Key2, 1),
         (minifb::Key::Key3, 2),
@@ -617,6 +619,55 @@ mod tests {
         assert!(
             enemy_pixels(&machine.frame_pixels(), 170..205) > 20,
             "enemies advance down the road"
+        );
+    }
+
+    #[test]
+    #[ignore = "requires the QVGA Three Kingdoms package and its sibling resources (set SF_SANGUO_TD8_APP)"]
+    fn three_kingdoms_s_opens_the_overview_map() {
+        let app =
+            PathBuf::from(std::env::var_os("SF_SANGUO_TD8_APP").expect("set SF_SANGUO_TD8_APP"));
+        let resources = discover_res_containers(&app).unwrap();
+        let changed_pixels = |press_star: bool| {
+            let mut machine =
+                SnowFishMachine::load(std::fs::read(&app).unwrap(), &resources).unwrap();
+            machine.boot(DEFAULT_INSTRUCTION_LIMIT).unwrap();
+            let confirms = [120, 300, 350, 400, 450, 500, 555, 605, 655, 705, 755, 805];
+            let mut key_state = [false; 32];
+            let mut replay_to = |machine: &mut SnowFishMachine, end| {
+                while machine.frame_count() < end {
+                    let frame = machine.frame_count();
+                    pump_keys(
+                        |key| match key {
+                            minifb::Key::Z => confirms.contains(&frame),
+                            minifb::Key::S => press_star && frame == 900,
+                            _ => false,
+                        },
+                        machine,
+                        None,
+                        &[],
+                        &mut key_state,
+                    )
+                    .unwrap();
+                    machine.run_frame(DEFAULT_INSTRUCTION_LIMIT).unwrap();
+                }
+            };
+            replay_to(&mut machine, 899);
+            let before = machine.frame_pixels().to_vec();
+            replay_to(&mut machine, 940);
+            let after = machine.frame_pixels();
+            before.iter().zip(after).filter(|(a, b)| *a != b).count()
+        };
+
+        let without_star = changed_pixels(false);
+        assert!(
+            without_star < 2_000,
+            "the battlefield stays in place without input: {without_star} pixels"
+        );
+        let with_star = changed_pixels(true);
+        assert!(
+            with_star > 20_000,
+            "S opens the overview map: {with_star} pixels"
         );
     }
 

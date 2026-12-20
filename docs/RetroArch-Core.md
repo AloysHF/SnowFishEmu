@@ -83,6 +83,7 @@ the standalone frontend:
 | Right soft key | `X` |
 | Menu | `M` |
 | Phone keypad `#` | `H` |
+| Phone keypad `*` | `S` |
 
 **Enable Game Focus first** (default: Scroll Lock). RetroArch binds the
 keyboard to its own hotkeys and RetroPad by default, which captures keys
@@ -99,7 +100,7 @@ the keyboard or **Y** / **R** on RetroPad) to return to the mission.
 ## RetroPad Button Mapping
 
 The guest keys include directions, OK (confirm), the two soft keys, Menu,
-the phone keypad `#`, and the numeric layer.
+the phone keypad `#` and `*`, and the numeric layer.
 
 | RetroPad Button | Guest key | Action |
 |---|---|---|
@@ -107,8 +108,9 @@ the phone keypad `#`, and the numeric layer.
 | A (SNES East) / B (SNES South) / Start | OK | Confirm |
 | X (SNES North) / L (left shoulder) | Left soft key | Left soft key |
 | Y (SNES West) / R (right shoulder) | Right soft key | Right soft key |
-| L2 | Menu | Opens the pause menu in 新鬼吹灯 |
+| L2 | `*` | Opens the overview map in 三国危城无双 |
 | R2 | `#` | Starts the next enemy wave in 三国危城无双 |
+| L3 (left stick click) | Menu | Opens the pause menu in 新鬼吹灯 |
 | Select + D-Pad Up / Down / Left / Right | 1 / 2 / 3 / 4 | Number layer (Select held) |
 | Select + A / B / X / Y | 5 / 6 / 7 / 8 | Number layer (Select held) |
 | Select + Start | 9 | Number layer (Select held) |
@@ -142,7 +144,7 @@ canvas: the 240x320 game screen with a phone-style keypad docked below it.
 Clicking or tapping a key presses the matching guest key, and the key stays
 held while the pointer rests on it, so holds work the same as on a physical
 keyboard. The dock covers the soft keys, directions, OK, the T9 digits,
-Menu and `#`. RetroDroid hides its own touch overlay while this option is
+Menu, `*` and `#`. RetroDroid hides its own touch overlay while this option is
 on, because the core draws the controls itself.
 
 The pointer maps onto the presented canvas, and the frontend is notified of

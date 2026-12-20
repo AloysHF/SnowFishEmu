@@ -104,6 +104,7 @@ notes.
 | Menu | `M` |
 | Numeric keypad | `1`–`9`, `0` |
 | Phone keypad `#` | `H` |
+| Phone keypad `*` | `S` |
 | Exit | Escape |
 
 On this phone the arrow directions share keys with digits 3/5/7/9 and OK
@@ -119,8 +120,9 @@ per guest key:
 | A / B / Start | OK |
 | X / L | Left soft key |
 | Y / R | Right soft key |
-| L2 | Menu |
+| L2 | Phone keypad `*` |
 | R2 | Phone keypad `#` |
+| L3 (left stick click) | Menu |
 | Hold Select + D-pad/sticks | Number layer: digits 1–4 (up, down, left, right) |
 | Hold Select + A / B / X / Y | Number layer: digits 5 / 6 / 7 / 8 |
 | Hold Select + Start | Number layer: digit 9 |
@@ -143,9 +145,8 @@ snowfishemu path/to/game.app --virtual-keypad
 The window grows to fit the dock. Clicking a key with the left mouse button
 presses the matching guest key and holds it while the pointer stays on the
 button, so directions and other holds behave like the keyboard. The dock
-covers the soft keys, directions, OK, the T9 digits, Menu and `#`; the
-keyboard and a connected gamepad keep working alongside it. The dock leaves
-out a `*` key because this phone has none mapped.
+covers the soft keys, directions, OK, the T9 digits, Menu, `*` and `#`; the
+keyboard and a connected gamepad keep working alongside it.
 
 ## Offline Startup
 

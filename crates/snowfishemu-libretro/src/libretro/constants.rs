@@ -34,6 +34,7 @@ pub const RETRO_DEVICE_ID_JOYPAD_L: u32 = 10;
 pub const RETRO_DEVICE_ID_JOYPAD_R: u32 = 11;
 pub const RETRO_DEVICE_ID_JOYPAD_L2: u32 = 12;
 pub const RETRO_DEVICE_ID_JOYPAD_R2: u32 = 13;
+pub const RETRO_DEVICE_ID_JOYPAD_L3: u32 = 14;
 
 /// Keyboard keysyms used by RETRO_DEVICE_KEYBOARD (SDL 1.2-compatible).
 pub const RETROK_RETURN: u32 = 13;
@@ -49,6 +50,7 @@ pub const RETROK_8: u32 = 56;
 pub const RETROK_9: u32 = 57;
 pub const RETROK_h: u32 = 104;
 pub const RETROK_m: u32 = 109;
+pub const RETROK_s: u32 = 115;
 pub const RETROK_x: u32 = 120;
 pub const RETROK_z: u32 = 122;
 pub const RETROK_UP: u32 = 273;
@@ -95,11 +97,13 @@ mod tests {
         assert_eq!(RETRO_DEVICE_POINTER, 6);
         assert_eq!(RETRO_DEVICE_ID_POINTER_PRESSED, 2);
         assert_eq!(RETRO_DEVICE_ID_JOYPAD_R2, 13);
+        assert_eq!(RETRO_DEVICE_ID_JOYPAD_L3, 14);
         assert_eq!(RETROK_RETURN, 13);
         assert_eq!(RETROK_0, 48);
         assert_eq!(RETROK_9, 57);
         assert_eq!(RETROK_h, 104);
         assert_eq!(RETROK_m, 109);
+        assert_eq!(RETROK_s, 115);
         assert_eq!(RETROK_x, 120);
         assert_eq!(RETROK_z, 122);
         assert_eq!(RETROK_UP, 273);

@@ -44,7 +44,7 @@ keys 10, 10, 5, 5, 10 and 5.
 | Title | Package prefix | Screenshot | Status |
 |---|---|---|---|
 | 五子棋 | `trunk` | <img src="images/五子棋.png" width="120" alt="五子棋"> | **playable** — The wooden gobang board with a working cursor; directional keys move it and OK places a stone |
-| (终身)三国危城无双 | `SanguoTD8` | <img src="images/(终身)三国危城无双.png" width="120" alt="三国危城无双"> | **playable** — The original five-minute trial counts down in seconds. Country selection shows individual markers and a transparent portrait. After the tutorial, the phone keypad `#` starts the first enemy wave. |
+| (终身)三国危城无双 | `SanguoTD8` | <img src="images/(终身)三国危城无双.png" width="120" alt="三国危城无双"> | **playable** — The original five-minute trial counts down in seconds. Country selection shows individual markers and a transparent portrait. After the tutorial, the phone keypad `#` starts the first enemy wave and `*` opens the overview map. |
 | 巨作RPG曹操冢 | `Mengde` | <img src="images/巨作RPG曹操冢.png" width="120" alt="巨作RPG曹操冢"> | **playable** — Gameplay with the help dialog text readable (如当前武器为铲子时，可长按确定/5号键挖地) |
 | 曹操冢超豪华版 | `Mengde i` | <img src="images/曹操冢超豪华版（增BOSS，剧情）.png" width="120" alt="曹操冢超豪华版"> | **playable** — Gameplay; the help bar renders (按数字键3可以查看大地图显示) and the sprite pages load |
 | 永恒魔塔 | `yonghengmota` | <img src="images/永恒魔塔.png" width="120" alt="永恒魔塔"> | **playable** — The music prompt and title artwork are centered. Dialogue and movement continue past the original trial deadline in the default offline configuration. |
@@ -221,6 +221,10 @@ sfa_headless <game.app> --frames 930 --press 120:10 --press 300:10 \
   --press 755:10 --press 805:10 --press 830:18
 ```
 
+Press **S** in the standalone window or in RetroArch with Game Focus
+enabled, or **L2** on RetroPad, to send the phone keypad `*` and open the
+overview map. The headless equivalent is key index 20.
+
 Set `SF_SANGUO_TD8_APP` to the package path and run
 `cargo test -p snowfishemu-core --test sanguo_td8 -- --ignored` to verify
 the softkeys, map markers, portrait transparency and upgrade-mode label.
@@ -228,12 +232,15 @@ Run `cargo test --release -p snowfishemu three_kingdoms_h_starts_the_first_enemy
 to verify that the desktop binding starts the wave and enemies advance.
 Run `cargo test --release -p snowfishemu-libretro three_kingdoms_starts_the_first_enemy_wave_from_keyboard_and_pad -- --ignored`
 to replay the same check through both libretro input mappings.
+Run `cargo test --release -p snowfishemu three_kingdoms_s_opens_the_overview_map -- --ignored`
+and `cargo test --release -p snowfishemu-libretro three_kingdoms_opens_the_overview_map_from_keyboard_and_pad -- --ignored`
+to verify the `*` bindings on both frontends.
 
 ### Gold Miner (黄金矿工)
 
 Press **M** on the title screen to open the original New Game / Level
 Select menu. **Z** opens Options, where Start Game reaches the same menu.
-Press **Enter** on New Game to begin. RetroPad **L2** sends the Menu key.
+Press **Enter** on New Game to begin. RetroPad **L3** sends the Menu key.
 
 ```sh
 sfa_headless <game.app> --frames 90 --press 30:11 --press 65:5 --press 82:5
