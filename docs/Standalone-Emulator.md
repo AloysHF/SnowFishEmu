@@ -46,7 +46,7 @@ snowfishemu [OPTIONS] <PATH>
 | `-S, --screenshot <PATH>` | path | — | Run headlessly, save a PNG screenshot, then exit. |
 | `--screenshot-frames <COUNT>` | integer | `30` | Frames to run before capturing. |
 | `--press <FRAME:KEY>` | `FRAME:KEY` (repeatable) | — | Scripted phone-key press at an exact frame, using the core's key indices (10 = left soft key, 5 = OK, 25 = right soft key). Headless and screenshot runs only. |
-| `--virtual-keypad` | flag | off | Draw an on-screen phone keypad below the game and click it with the mouse. |
+| `--virtual-keypad` | flag | off | Draw an on-screen phone keypad below the game and click it with the mouse; the game area still receives guest pen/touch input. |
 | `--remap <GUEST_KEY:KEY>` | `GUEST_KEY:KEY` (repeatable) | — | Remap a guest key to a host key. |
 | `-v, --verbose` | flag | off | Enable debug logging. |
 
@@ -137,6 +137,16 @@ L2, R2 and R3 are unused. See the
 [RetroArch Core](RetroArch-Core.md#retropad-button-mapping) guide for the same
 mapping in the libretro frontend.
 
+### Mouse and touch
+
+Holding the left mouse button over the 240x320 game area sends guest pen
+events: press sends pen down (selector 7), dragging sends pen move (selector
+9), and release sends pen up (selector 8) with the coordinates packed as
+`(x << 16) | y`. Titles with touch controls respond to clicks or drags;
+keypad-only titles ignore them. With `--virtual-keypad` enabled, the area
+below the game screen becomes the clickable keypad dock instead, while the
+game area keeps sending guest pen input.
+
 ### Key remapping
 
 The `--remap` option rebinds a guest key to any host key using
@@ -169,7 +179,8 @@ The window grows to fit the dock. Clicking a key with the left mouse button
 presses the matching guest key and holds it while the pointer stays on the
 button, so directions and other holds behave like the keyboard. The dock
 covers the soft keys, directions, OK, the T9 digits, Menu, `*` and `#`; the
-keyboard and a connected gamepad keep working alongside it.
+keyboard and a connected gamepad keep working alongside it. Mouse presses on
+the game area above the dock are forwarded to the guest as pen/touch events.
 
 ## Offline Startup
 

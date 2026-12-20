@@ -2,9 +2,9 @@
 
 SnowFishEmu executes native SFA applications instead of replacing their
 logic with a scene preview. The core is platform-independent and exposes a
-240x320 RGB565 framebuffer plus phone-key input to frontends; the desktop
-window, the libretro ABI, and the browser (EmulatorJS) build are thin
-frontends over the same machine.
+240x320 RGB565 framebuffer plus phone-key and guest pen/touch input to
+frontends; the desktop window, the libretro ABI, and the browser
+(EmulatorJS) build are thin frontends over the same machine.
 
 The workspace has four crates:
 
@@ -48,6 +48,9 @@ crates/
    registered block and initializes its own application state.
 5. Per-frame ticks use selector 10 (~50 ms pacing); key input uses selectors
    6 (press) / 5 (release) with MTK key codes (`KEY_MAP` in `machine.rs`).
+   Guest touch uses selector 7 (pen down), selector 8 (pen up) and selector
+   9 (pen move), with the coordinates packed as `(x << 16) | y` in the
+   selector parameter (`set_touch` in `machine.rs`).
 
 The frame loop pumps the guest on a millisecond clock, presents the
 framebuffer when the dirty flag fires, and keeps the UI-timer registrations

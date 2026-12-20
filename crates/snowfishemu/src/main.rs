@@ -191,11 +191,31 @@ fn main() -> Result<()> {
     let mut gamepad = gamepad::GamepadMapper::new();
     let mut frame_start = std::time::Instant::now();
     while window.is_open() && !window.is_key_down(minifb::Key::Escape) {
+        let pointer = pointer_canvas(&window, args.virtual_keypad);
         keypad.set(if args.virtual_keypad {
-            pointer_key(&window)
+            pointer.and_then(|(canvas_x, canvas_y)| {
+                (canvas_y >= FB_HEIGHT as i32)
+                    .then(|| {
+                        Layout::new(FB_WIDTH, FB_HEIGHT)
+                            .button_at(canvas_x, canvas_y)
+                            .map(|button| button.key)
+                    })
+                    .flatten()
+            })
         } else {
             None
         });
+        let touch = pointer.and_then(|(canvas_x, canvas_y)| {
+            if args.virtual_keypad && canvas_y >= FB_HEIGHT as i32 {
+                None
+            } else {
+                Some((
+                    canvas_x.clamp(0, FB_WIDTH as i32 - 1) as u16,
+                    canvas_y.clamp(0, FB_HEIGHT as i32 - 1) as u16,
+                ))
+            }
+        });
+        machine.set_touch(touch);
         let pad_keys = gamepad.pressed_keys();
         let keyboard_slots = keyboard.pressed_slots(|key| window.is_key_down(key));
         pump_keys(
@@ -364,12 +384,12 @@ fn compose_frame(
     pixels
 }
 
-/// Resolve the left mouse button to a keypad button under the pointer.
+/// Map a held left mouse button onto the unscaled presented canvas.
 ///
-/// Window coordinates are mapped onto the unscaled canvas, so the dock stays
-/// hittable even if the window manager hands back a different size than the
-/// one requested.
-fn pointer_key(window: &minifb::Window) -> Option<u8> {
+/// Window coordinates are mapped onto the unscaled canvas, so both the
+/// guest screen and the keypad dock stay hittable even if the window
+/// manager hands back a different size than the one requested.
+fn pointer_canvas(window: &minifb::Window, virtual_keypad: bool) -> Option<(i32, i32)> {
     if !window.get_mouse_down(minifb::MouseButton::Left) {
         return None;
     }
@@ -378,15 +398,15 @@ fn pointer_key(window: &minifb::Window) -> Option<u8> {
     if window_width == 0 || window_height == 0 {
         return None;
     }
-    let canvas_height = Layout::canvas_height(FB_WIDTH, FB_HEIGHT);
-    let canvas_x = (mouse_x * FB_WIDTH as f32 / window_width as f32) as i32;
-    let canvas_y = (mouse_y * canvas_height as f32 / window_height as f32) as i32;
-    if canvas_y < FB_HEIGHT as i32 {
-        return None;
-    }
-    Layout::new(FB_WIDTH, FB_HEIGHT)
-        .button_at(canvas_x, canvas_y)
-        .map(|button| button.key)
+    let canvas_height = if virtual_keypad {
+        Layout::canvas_height(FB_WIDTH, FB_HEIGHT)
+    } else {
+        FB_HEIGHT
+    };
+    Some((
+        (mouse_x * FB_WIDTH as f32 / window_width as f32) as i32,
+        (mouse_y * canvas_height as f32 / window_height as f32) as i32,
+    ))
 }
 
 fn present_frame(

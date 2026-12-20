@@ -146,7 +146,9 @@ keys move, `X`/`Z` are the left/right soft keys, `S` is `*`, `A` is `#`, `Q`
 is Menu, and digits `1`–`9`/`0` drive the numeric keypad (`6` is the shared
 OK/6 slot). The exact keys for EmulatorJS's own keyboard mapping are shown
 in its control settings. Touch controls and physical gamepads are provided
-by EmulatorJS and arrive through the libretro pointer and RetroPad devices.
+by EmulatorJS and arrive through the libretro pointer and RetroPad devices;
+pointer input over the game screen is forwarded to the guest as pen/touch
+events, and the virtual keypad option adds the dock below it.
 
 ## Saves
 

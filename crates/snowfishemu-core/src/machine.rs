@@ -397,6 +397,8 @@ pub struct SnowFishMachine {
     /// can be answered with the pack it actually asks for.
     res_packs: Vec<ResourcePack>,
     events: EventQueue,
+    /// Currently pressed guest touch point, if any.
+    touch: Option<(u16, u16)>,
     frame_count: u64,
     lz_calls: u64,
     trace: bool,
@@ -610,6 +612,7 @@ impl SnowFishMachine {
             res_containers: res_containers.to_vec(),
             res_packs,
             events: EventQueue::default(),
+            touch: None,
             frame_count: 0,
             lz_calls: 0,
             trace,
@@ -2449,6 +2452,31 @@ impl SnowFishMachine {
         Ok(())
     }
 
+    /// Updates the guest touch state, queueing the SDK's pen events.
+    ///
+    /// Selectors 7/8/9 deliver pen down/up/move with the coordinates packed
+    /// as `(x << 16) | y`, so the guest unpacks `x` from the high half and
+    /// `y` from the low half.
+    pub fn set_touch(&mut self, point: Option<(u16, u16)>) {
+        let point = point.map(|(x, y)| {
+            (
+                x.min((plat::FB_WIDTH - 1) as u16),
+                y.min((plat::FB_HEIGHT - 1) as u16),
+            )
+        });
+        if point == self.touch {
+            return;
+        }
+        let pack = |(x, y): (u16, u16)| (u32::from(x) << 16) | u32::from(y);
+        match (self.touch, point) {
+            (None, Some(current)) => self.events.post(7, pack(current)),
+            (Some(_), Some(current)) => self.events.post(9, pack(current)),
+            (Some(previous), None) => self.events.post(8, pack(previous)),
+            (None, None) => {}
+        }
+        self.touch = point;
+    }
+
     /// Pumps all queued events into the guest.
     pub fn pump(&mut self, budget: u64) -> Result<(), MachineError> {
         self.pump_events(budget, false)
@@ -3060,6 +3088,27 @@ mod tests {
             .map(|event| (event.selector, event.param))
             .collect();
         assert_eq!(events, [(6, 0x04), (6, 0x0a), (5, 0x04)]);
+    }
+
+    #[test]
+    fn guest_touch_queues_pen_down_move_and_up_selectors() {
+        let mut machine = SnowFishMachine::load(build_test_image(), &[]).unwrap();
+        machine.set_touch(Some((12, 34)));
+        machine.set_touch(Some((12, 34)));
+        machine.set_touch(Some((56, 78)));
+        machine.set_touch(None);
+        machine.set_touch(None);
+        let events: Vec<_> = std::iter::from_fn(|| machine.events.pop())
+            .map(|event| (event.selector, event.param))
+            .collect();
+        assert_eq!(
+            events,
+            [
+                (7, (12 << 16) | 34),
+                (9, (56 << 16) | 78),
+                (8, (56 << 16) | 78),
+            ]
+        );
     }
 
     /// Text takes its pen colour from the canvas object at +0x28, and zero

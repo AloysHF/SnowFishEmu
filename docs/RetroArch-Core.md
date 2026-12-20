@@ -62,6 +62,7 @@ frontend, resolved from the content path (see
   the active MIDI tune and sample position. Version 1 states restore with
   music initially silent. Reset restores the music state from fresh boot.
 - Input descriptors for frontend button labeling
+- Guest pen/touch input on the game screen driven by the pointer device
 - An optional on-screen phone keypad that docks below the guest screen and
   is driven by the pointer device (mouse or touchscreen)
 - Audio: the music slot renders MIDI to 44.1 kHz stereo using an 8 kHz
@@ -160,6 +161,13 @@ on, because the core draws the controls itself.
 The pointer maps onto the presented canvas, and the frontend is notified of
 the new geometry when the option is toggled, so the dock never overlaps the
 game screen.
+
+Outside the dock, the pointer over the 240x320 game screen drives the guest
+pen: a press sends pen down (selector 7), dragging sends pen move (selector
+9), and releasing sends pen up (selector 8) with `(x << 16) | y` packed in
+the event parameter. Titles that implement touch controls respond to mouse
+or touchscreen clicks; titles that only use the keypad ignore them. With the
+keypad disabled the whole window maps to the guest screen.
 
 ## Known Limitations
 

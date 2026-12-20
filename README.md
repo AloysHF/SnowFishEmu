@@ -119,8 +119,10 @@ snowfishemu <path/to/game.app> [--scale N]
 ```
 
 Pass `--virtual-keypad` to draw a clickable phone keypad below the game
-screen (see the [Standalone Emulator](docs/Standalone-Emulator.md#virtual-keypad)
-guide). Rebind any guest key with a repeatable `--remap GUEST_KEY:KEY`
+screen; clicking or dragging the game area itself sends guest pen/touch
+events to titles that support them (see the
+[Standalone Emulator](docs/Standalone-Emulator.md#mouse-and-touch) guide).
+Rebind any guest key with a repeatable `--remap GUEST_KEY:KEY`
 option, for example `--remap 6:space`; guest key names are `0`–`9`, `q`,
 `e`, `enter` (the shared OK/6 slot), `left`, `right`, `up`, `down`, `n`, `m`
 and `menu`.
@@ -296,8 +298,10 @@ content.
 - Save states use the versioned `SFEMSTAT` format and require matching
   content. Version 2 restores MIDI playback and its position. Version 1
   states load with music initially silent.
-- Core options: CPU/HLE debug logging and the virtual phone keypad
-  (mouse/touch-driven controls drawn below the game).
+- Pointer input: the game screen forwards guest pen/touch events (down,
+  move, up), while the virtual phone keypad option adds mouse/touch-driven
+  controls below the game.
+- Core options: CPU/HLE debug logging and the virtual phone keypad.
 - Resource file: the core serves the same optional sibling resource file
   as the standalone frontend (see above), resolved from the content path.
 - Note: on Windows, RetroArch's d3d11 driver has a first-present race

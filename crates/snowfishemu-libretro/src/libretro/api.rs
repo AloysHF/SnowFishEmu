@@ -724,20 +724,44 @@ fn pointer_key(virtual_keypad: bool, x: i16, y: i16, pressed: bool) -> Option<u8
         .map(|button| button.key)
 }
 
-/// Poll the frontend pointer (mouse or touchscreen) into the keypad hold.
-fn update_pointer(emulator: &mut Emulator) {
-    if !emulator.virtual_keypad {
-        emulator.keypad.clear();
-        return;
+/// Resolve a pointer sample into the keypad key and guest touch point.
+///
+/// The dock below the guest screen drives the virtual keypad; the guest
+/// screen area drives the guest's pen events. A single pointer can only
+/// hold one of them at a time.
+fn pointer_target(
+    virtual_keypad: bool,
+    x: i16,
+    y: i16,
+    pressed: bool,
+) -> (Option<u8>, Option<(u16, u16)>) {
+    let keypad = virtual_keypad
+        .then(|| pointer_key(true, x, y, pressed))
+        .flatten();
+    if !pressed {
+        return (keypad, None);
     }
+    let canvas_x = pointer_to_canvas(x, DISPLAY_WIDTH);
+    let canvas_y = pointer_to_canvas(y, presented_height(virtual_keypad));
+    if virtual_keypad && canvas_y >= DISPLAY_HEIGHT as i32 {
+        (keypad, None)
+    } else {
+        (keypad, Some((canvas_x as u16, canvas_y as u16)))
+    }
+}
+
+/// Poll the frontend pointer (mouse or touchscreen) into the keypad hold
+/// and guest touch state.
+fn update_pointer(emulator: &mut Emulator) {
     let read = |id: u32| callbacks::input_state(0, RETRO_DEVICE_POINTER, 0, id);
-    let held = pointer_key(
-        true,
+    let (held, touch) = pointer_target(
+        emulator.virtual_keypad,
         read(RETRO_DEVICE_ID_POINTER_X),
         read(RETRO_DEVICE_ID_POINTER_Y),
         read(RETRO_DEVICE_ID_POINTER_PRESSED) != 0,
     );
     emulator.keypad.set(held);
+    emulator.machine.set_touch(touch);
 }
 
 /// Analog stick deflection (of the 0x7fff full range) required before a
@@ -1543,6 +1567,26 @@ mod tests {
         );
         assert_eq!(press_at(layout.button_rect(6, 1).unwrap()), Some(9));
         assert_eq!(press_at(layout.button_rect(1, 1).unwrap()), Some(keys::OK));
+    }
+
+    #[test]
+    fn pointer_guest_area_maps_to_guest_touch() {
+        let x = pointer_for(120, DISPLAY_WIDTH);
+        let y = pointer_for(160, presented_height(false));
+        assert_eq!(pointer_target(false, x, y, true), (None, Some((120, 160))));
+
+        let y = pointer_for(160, presented_height(true));
+        assert_eq!(pointer_target(true, x, y, true), (None, Some((120, 160))));
+
+        let layout = Layout::new(DISPLAY_WIDTH, DISPLAY_HEIGHT);
+        let ok = layout.button_rect(1, 1).unwrap();
+        let dock_x = pointer_for(ok.x + ok.width / 2, DISPLAY_WIDTH);
+        let dock_y = pointer_for(ok.y + ok.height / 2, presented_height(true));
+        assert_eq!(
+            pointer_target(true, dock_x, dock_y, true),
+            (Some(keys::OK), None)
+        );
+        assert_eq!(pointer_target(true, dock_x, dock_y, false), (None, None));
     }
 
     #[test]
