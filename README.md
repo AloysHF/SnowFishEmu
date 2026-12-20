@@ -112,15 +112,20 @@ See the [Standalone Emulator](docs/Standalone-Emulator.md) guide for
 installation, keyboard controls, offline startup switches, resource files,
 the headless harness, and all command-line options.
 
-Standalone (240x320 window, keyboard controls):
+Standalone (240x320 window, keyboard and gamepad controls):
 
 ```sh
 snowfishemu <path/to/game.app> [--scale N]
 ```
 
 Pass `--virtual-keypad` to draw a clickable phone keypad below the game
-screen (see the [Standalone Emulator](docs/Standalone-Emulator.md#virtual-keypad)
-guide).
+screen; clicking or dragging the game area itself sends guest pen/touch
+events to titles that support them (see the
+[Standalone Emulator](docs/Standalone-Emulator.md#mouse-and-touch) guide).
+Rebind any guest key with a repeatable `--remap GUEST_KEY:KEY`
+option, for example `--remap 6:space`; guest key names are `0`–`9`, `q`,
+`e`, `enter` (the shared OK/6 slot), `left`, `right`, `up`, `down`, `n`, `m`
+and `menu`.
 
 The offline startup answers (registered-handset purchase service, local
 HTTP transactions) are on by default, so every title launches with the
@@ -131,58 +136,63 @@ opt-outs.
 | Key | Phone control |
 |---|---|
 | Arrow keys | D-pad |
-| Number keys | Phone keypad |
-| Enter | OK |
-| Z | Left soft key |
-| X | Right soft key |
-| M | Menu |
-| H | Phone keypad `#` |
+| Number keys (`1`–`9`, `0`) | Phone keypad (`6` is the shared OK/6 slot) |
+| X | Left soft key |
+| Z | Right soft key |
+| S | Phone keypad `*` |
+| A | Phone keypad `#` |
+| Q | Menu |
 
-In 三国危城无双, press **Z** through the tutorial. When the battlefield
-shows round 0, press **H** to start the first enemy wave.
+On this phone OK shares its guest slot with digit 6, so the `6` key is
+the single keyboard entry for both confirm and digit 6. Enter, W and
+RShift are unused.
 
-In 反恐精英, confirm the revive prompt and use the right soft key (**X**
+In 三国危城无双, press **X** through the tutorial. When the battlefield
+shows round 0, press **A** to start the first enemy wave, and press **S**
+to open the overview map.
+
+In 反恐精英, confirm the revive prompt and use the right soft key (**Z**
 in the standalone window) on the result screen to return to the mission.
 
 In 是男人就上100层, the character rises automatically at the start of a
 run. Use the left and right arrows to steer toward a platform during
 the descent. Landing on a spring gives a stronger bounce.
 
-In the supported 永恒魔塔 QVGA build, press **Z** at the centered music
+In the supported 永恒魔塔 QVGA build, press **X** at the centered music
 prompt to reach the title screen. The title logo and selected menu
 option are centered. When the trial expires, the game's original
 registration callback unlocks continued play in the tower.
 
 For 胭脂戏游龙, keep the companion resource container beside the game.
-The startup screen asks whether to enable music. Press **Z** for Yes
-or **X** for No. Press **Enter** at the title to read the opening story,
-then press **Enter** again to enter 西门庆居. The room displays the
+The startup screen asks whether to enable music. Press **X** for Yes
+or **Z** for No. Press **6** at the title to read the opening story,
+then press **6** again to enter 西门庆居. The room displays the
 dialogue cue and movement tutorial in a centered panel.
 
-In the supported 新鬼吹灯 QVGA build, press **X** at the title and **Z**
-to skip the intro. In the cave, **M** opens the pause menu and **Enter**
-or **Z** confirms Continue. Press **Enter** next to the first NPC to
-talk, advance the dialogue with **Enter**, and use the arrows to walk
+In the supported 新鬼吹灯 QVGA build, press **Z** at the title and **X**
+to skip the intro. In the cave, **Q** opens the pause menu and **6**
+or **X** confirms Continue. Press **6** next to the first NPC to
+talk, advance the dialogue with **6**, and use the arrows to walk
 away after the last page.
 
-In the supported StarBall (新星际撞球) QVGA build, use **Enter** to
+In the supported StarBall (新星际撞球) QVGA build, use **6** to
 confirm and serve. Use **Up** and **Down** to highlight a menu item,
 the arrows to move the red outline to a level, and **Left** and **Right**
 to move the paddle during play.
-After a miss, use **Enter** to serve the next ball.
+After a miss, use **6** to serve the next ball.
 When the last ball is lost offline, the game replenishes the three
-paddles. Use **Enter** to serve again in the same round.
+paddles. Use **6** to serve again in the same round.
 
-In the supported Gold Miner (黄金矿工) QVGA build, press **M** on the
-title screen, or use **Z** to open Options and choose Start Game.
-Press **Enter** on New Game to enter the first level.
+In the supported Gold Miner (黄金矿工) QVGA build, press **Q** on the
+title screen, or use **X** to open Options and choose Start Game.
+Press **6** on New Game to enter the first level.
 
-In the supported Universe Storm (宇宙风暴) QVGA build, press **Z** at the
-music prompt, then **Enter** at the title and again on **New Game**.
+In the supported Universe Storm (宇宙风暴) QVGA build, press **X** at the
+music prompt, then **6** at the title and again on **New Game**.
 Use the arrow keys to steer. The standalone window continues processing
 input and close requests while a loading screen is static. The emulator
 loads embedded music and bitmaps through the shared LZ service.
-Press **Z** at the revive prompt and again on the game's result screen
+Press **X** at the revive prompt and again on the game's result screen
 to respawn and continue the current level.
 
 Optional resource file: a companion container is discovered next to the
@@ -288,8 +298,10 @@ content.
 - Save states use the versioned `SFEMSTAT` format and require matching
   content. Version 2 restores MIDI playback and its position. Version 1
   states load with music initially silent.
-- Core options: CPU/HLE debug logging and the virtual phone keypad
-  (mouse/touch-driven controls drawn below the game).
+- Pointer input: the game screen forwards guest pen/touch events (down,
+  move, up), while the virtual phone keypad option adds mouse/touch-driven
+  controls below the game.
+- Core options: CPU/HLE debug logging and the virtual phone keypad.
 - Resource file: the core serves the same optional sibling resource file
   as the standalone frontend (see above), resolved from the content path.
 - Note: on Windows, RetroArch's d3d11 driver has a first-present race
@@ -301,15 +313,24 @@ RetroPad controls (in addition to the keyboard controls above):
 
 | RetroPad | Phone control |
 |---|---|
-| D-pad | D-pad (left stick also works) |
-| A / B / Start | OK |
-| X / L | Left soft key |
-| Y / R | Right soft key |
-| R2 | Phone keypad `#` |
-| Select (hold) + D-pad | Number layer: digits 1-4 |
-| Select (hold) + A / B / X / Y | Number layer: digits 5-8 |
-| Select (hold) + Start | Number layer: digit 9 |
-| Select (hold) + L / R | Number layer: digit 0 |
+| D-pad | D-pad (left/right sticks also work) |
+| A (South) | Left soft key |
+| B (East) | Right soft key |
+| X (North) | Phone keypad `*` |
+| Y (West) | Phone keypad `#` |
+| L (left shoulder) | Menu |
+| Hold L3 + D-pad/sticks | Number layer: digits 1-4 (up, down, left, right) |
+| Hold L3 + A / B / X / Y | Number layer: digits 5 / 6 / 7 / 8 |
+| Hold L3 + Start | Number layer: digit 9 |
+| Hold L3 + L | Number layer: digit 0 |
+
+L3 (left stick click) is a pure modifier: while held the base pad
+mappings are suppressed and the chords above type the numeric keypad;
+L3 alone sends nothing. Because OK shares its guest slot with digit 6,
+the pad's only entry for that slot is L3 + B (digit 6); Start is unused
+in the base layer. R, Select, L2, R2 and R3 are unused. The libretro
+core and the standalone gamepad use this same layout, and the keyboard
+table above matches RetroArch's default keyboard-to-RetroPad bindings.
 
 ## Testing
 

@@ -14,6 +14,10 @@ use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+mod gamepad;
+mod input;
+use input::{KeyboardMapper, RemapSpec};
+
 /// MTK key codes for the frontend's key map, mirroring the platform's
 /// logical indices (see core::machine::KEY_MAP for index → code).
 mod keys {
@@ -25,6 +29,7 @@ mod keys {
     pub const SOFT_L: u8 = 10;
     pub const MENU: u8 = 11;
     pub const HASH: u8 = 18;
+    pub const STAR: u8 = 20;
     pub const SOFT_R: u8 = 25;
     pub const OK: u8 = 5;
 }
@@ -73,6 +78,9 @@ struct Args {
     /// presses on it.
     #[arg(long)]
     virtual_keypad: bool,
+    /// Remap a guest key in GUEST_KEY:KEY format.
+    #[arg(long = "remap", value_name = "GUEST_KEY:KEY")]
+    remappings: Vec<RemapSpec>,
     /// Enable verbose logging.
     #[arg(short, long)]
     verbose: bool,
@@ -179,17 +187,42 @@ fn main() -> Result<()> {
     let mut audio_output = StandaloneAudio::try_new();
     let mut keypad = KeypadHold::new();
     let mut key_state = [false; 32];
+    let keyboard = KeyboardMapper::new(&args.remappings);
+    let mut gamepad = gamepad::GamepadMapper::new();
     let mut frame_start = std::time::Instant::now();
     while window.is_open() && !window.is_key_down(minifb::Key::Escape) {
+        let pointer = pointer_canvas(&window, args.virtual_keypad);
         keypad.set(if args.virtual_keypad {
-            pointer_key(&window)
+            pointer.and_then(|(canvas_x, canvas_y)| {
+                (canvas_y >= FB_HEIGHT as i32)
+                    .then(|| {
+                        Layout::new(FB_WIDTH, FB_HEIGHT)
+                            .button_at(canvas_x, canvas_y)
+                            .map(|button| button.key)
+                    })
+                    .flatten()
+            })
         } else {
             None
         });
+        let touch = pointer.and_then(|(canvas_x, canvas_y)| {
+            if args.virtual_keypad && canvas_y >= FB_HEIGHT as i32 {
+                None
+            } else {
+                Some((
+                    canvas_x.clamp(0, FB_WIDTH as i32 - 1) as u16,
+                    canvas_y.clamp(0, FB_HEIGHT as i32 - 1) as u16,
+                ))
+            }
+        });
+        machine.set_touch(touch);
+        let pad_keys = gamepad.pressed_keys();
+        let keyboard_slots = keyboard.pressed_slots(|key| window.is_key_down(key));
         pump_keys(
-            |key| window.is_key_down(key),
+            &keyboard_slots,
             &mut machine,
             keypad.held(),
+            &pad_keys,
             &mut key_state,
         )?;
 
@@ -351,12 +384,12 @@ fn compose_frame(
     pixels
 }
 
-/// Resolve the left mouse button to a keypad button under the pointer.
+/// Map a held left mouse button onto the unscaled presented canvas.
 ///
-/// Window coordinates are mapped onto the unscaled canvas, so the dock stays
-/// hittable even if the window manager hands back a different size than the
-/// one requested.
-fn pointer_key(window: &minifb::Window) -> Option<u8> {
+/// Window coordinates are mapped onto the unscaled canvas, so both the
+/// guest screen and the keypad dock stay hittable even if the window
+/// manager hands back a different size than the one requested.
+fn pointer_canvas(window: &minifb::Window, virtual_keypad: bool) -> Option<(i32, i32)> {
     if !window.get_mouse_down(minifb::MouseButton::Left) {
         return None;
     }
@@ -365,15 +398,15 @@ fn pointer_key(window: &minifb::Window) -> Option<u8> {
     if window_width == 0 || window_height == 0 {
         return None;
     }
-    let canvas_height = Layout::canvas_height(FB_WIDTH, FB_HEIGHT);
-    let canvas_x = (mouse_x * FB_WIDTH as f32 / window_width as f32) as i32;
-    let canvas_y = (mouse_y * canvas_height as f32 / window_height as f32) as i32;
-    if canvas_y < FB_HEIGHT as i32 {
-        return None;
-    }
-    Layout::new(FB_WIDTH, FB_HEIGHT)
-        .button_at(canvas_x, canvas_y)
-        .map(|button| button.key)
+    let canvas_height = if virtual_keypad {
+        Layout::canvas_height(FB_WIDTH, FB_HEIGHT)
+    } else {
+        FB_HEIGHT
+    };
+    Some((
+        (mouse_x * FB_WIDTH as f32 / window_width as f32) as i32,
+        (mouse_y * canvas_height as f32 / window_height as f32) as i32,
+    ))
 }
 
 fn present_frame(
@@ -398,43 +431,21 @@ fn present_frame(
     update_window(pixels)
 }
 
-/// Sends press/release edges for the mapped keys and the held keypad key.
+/// Sends press/release edges for the mapped keys, gamepad and held keypad key.
 ///
-/// Keyboard and dock combine into one per-index state before the diff, so a
-/// key shared by both (OK and digit 6) is released only when neither source
-/// holds it.
+/// Keyboard, gamepad and dock combine into one per-index state before the
+/// diff, so a key shared by several sources (OK and digit 6) is released only
+/// when none of them holds it.
 fn pump_keys(
-    is_key_down: impl Fn(minifb::Key) -> bool,
+    keyboard: &[bool; 32],
     machine: &mut SnowFishMachine,
     keypad: Option<u8>,
+    pad_keys: &[u8],
     state: &mut [bool; 32],
 ) -> Result<()> {
-    const MAP: &[(minifb::Key, u8)] = &[
-        (minifb::Key::Up, keys::UP),
-        (minifb::Key::Down, keys::DOWN),
-        (minifb::Key::Left, keys::LEFT),
-        (minifb::Key::Right, keys::RIGHT),
-        (minifb::Key::Enter, keys::OK),
-        (minifb::Key::Z, keys::SOFT_L),
-        (minifb::Key::X, keys::SOFT_R),
-        (minifb::Key::M, keys::MENU),
-        (minifb::Key::H, keys::HASH),
-        (minifb::Key::Key1, 0),
-        (minifb::Key::Key2, 1),
-        (minifb::Key::Key3, 2),
-        (minifb::Key::Key4, 3),
-        (minifb::Key::Key5, 4),
-        (minifb::Key::Key6, 5),
-        (minifb::Key::Key7, 6),
-        (minifb::Key::Key8, 7),
-        (minifb::Key::Key9, 8),
-        (minifb::Key::Key0, 9),
-    ];
-    let mut pressed = [false; 32];
-    for (key, index) in MAP {
-        if is_key_down(*key) {
-            pressed[*index as usize] = true;
-        }
+    let mut pressed = *keyboard;
+    for &index in pad_keys {
+        pressed[index as usize] = true;
     }
     if let Some(index) = keypad {
         pressed[index as usize] = true;
@@ -570,20 +581,16 @@ mod tests {
 
         let confirms = [120, 300, 350, 400, 450, 500, 555, 605, 655, 705, 755, 805];
         let mut key_state = [false; 32];
+        let keyboard = KeyboardMapper::new(&[]);
         let mut replay_to = |machine: &mut SnowFishMachine, end| {
             while machine.frame_count() < end {
                 let frame = machine.frame_count();
-                pump_keys(
-                    |key| match key {
-                        minifb::Key::Z => confirms.contains(&frame),
-                        minifb::Key::H => frame == 830,
-                        _ => false,
-                    },
-                    machine,
-                    None,
-                    &mut key_state,
-                )
-                .unwrap();
+                let slots = keyboard.pressed_slots(|key| match key {
+                    minifb::Key::X => confirms.contains(&frame),
+                    minifb::Key::A => frame == 830,
+                    _ => false,
+                });
+                pump_keys(&slots, machine, None, &[], &mut key_state).unwrap();
                 machine.run_frame(DEFAULT_INSTRUCTION_LIMIT).unwrap();
             }
         };
@@ -607,6 +614,73 @@ mod tests {
         assert!(
             enemy_pixels(&machine.frame_pixels(), 170..205) > 20,
             "enemies advance down the road"
+        );
+    }
+
+    #[test]
+    #[ignore = "requires the QVGA Three Kingdoms package and its sibling resources (set SF_SANGUO_TD8_APP)"]
+    fn three_kingdoms_s_opens_the_overview_map() {
+        let app =
+            PathBuf::from(std::env::var_os("SF_SANGUO_TD8_APP").expect("set SF_SANGUO_TD8_APP"));
+        let resources = discover_res_containers(&app).unwrap();
+        let changed_pixels = |press_star: bool| {
+            let mut machine =
+                SnowFishMachine::load(std::fs::read(&app).unwrap(), &resources).unwrap();
+            machine.boot(DEFAULT_INSTRUCTION_LIMIT).unwrap();
+            let confirms = [120, 300, 350, 400, 450, 500, 555, 605, 655, 705, 755, 805];
+            let mut key_state = [false; 32];
+            let keyboard = KeyboardMapper::new(&[]);
+            let mut replay_to = |machine: &mut SnowFishMachine, end| {
+                while machine.frame_count() < end {
+                    let frame = machine.frame_count();
+                    let slots = keyboard.pressed_slots(|key| match key {
+                        minifb::Key::X => confirms.contains(&frame),
+                        minifb::Key::S => press_star && frame == 900,
+                        _ => false,
+                    });
+                    pump_keys(&slots, machine, None, &[], &mut key_state).unwrap();
+                    machine.run_frame(DEFAULT_INSTRUCTION_LIMIT).unwrap();
+                }
+            };
+            replay_to(&mut machine, 899);
+            let before = machine.frame_pixels().to_vec();
+            replay_to(&mut machine, 940);
+            let after = machine.frame_pixels();
+            before.iter().zip(after).filter(|(a, b)| *a != b).count()
+        };
+
+        let without_star = changed_pixels(false);
+        assert!(
+            without_star < 2_000,
+            "the battlefield stays in place without input: {without_star} pixels"
+        );
+        let with_star = changed_pixels(true);
+        assert!(
+            with_star > 20_000,
+            "S opens the overview map: {with_star} pixels"
+        );
+    }
+
+    #[test]
+    fn parses_key_remappings() {
+        let args = Args::try_parse_from([
+            "snowfishemu",
+            "game.app",
+            "--remap",
+            "enter:space",
+            "--remap",
+            "up:w",
+        ])
+        .unwrap();
+
+        assert_eq!(args.remappings.len(), 2);
+        assert_eq!(args.remappings[0].to_string(), "enter:space");
+    }
+
+    #[test]
+    fn rejects_invalid_key_remappings() {
+        assert!(
+            Args::try_parse_from(["snowfishemu", "game.app", "--remap", "enter:escape"]).is_err()
         );
     }
 

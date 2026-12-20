@@ -1,7 +1,7 @@
 # Standalone Emulator
 
 This guide covers building and running the standalone `snowfishemu` binary,
-loading applications, keyboard controls, the offline startup switches, the
+loading applications, keyboard and gamepad controls, the offline startup switches, the
 headless harness, and all command-line options.
 
 ## Supported Platforms
@@ -46,7 +46,8 @@ snowfishemu [OPTIONS] <PATH>
 | `-S, --screenshot <PATH>` | path | — | Run headlessly, save a PNG screenshot, then exit. |
 | `--screenshot-frames <COUNT>` | integer | `30` | Frames to run before capturing. |
 | `--press <FRAME:KEY>` | `FRAME:KEY` (repeatable) | — | Scripted phone-key press at an exact frame, using the core's key indices (10 = left soft key, 5 = OK, 25 = right soft key). Headless and screenshot runs only. |
-| `--virtual-keypad` | flag | off | Draw an on-screen phone keypad below the game and click it with the mouse. |
+| `--virtual-keypad` | flag | off | Draw an on-screen phone keypad below the game and click it with the mouse; the game area still receives guest pen/touch input. |
+| `--remap <GUEST_KEY:KEY>` | `GUEST_KEY:KEY` (repeatable) | — | Remap a guest key to a host key. |
 | `-v, --verbose` | flag | off | Enable debug logging. |
 
 The offline startup switches are on by default, so every title launches
@@ -98,16 +99,72 @@ notes.
 | Phone Input | Keyboard |
 | --- | --- |
 | Direction pad | Arrow keys |
-| Confirm (OK) | Enter |
-| Left soft key | `Z` |
-| Right soft key | `X` |
-| Menu | `M` |
-| Numeric keypad | `1`–`9`, `0` |
-| Phone keypad `#` | `H` |
+| Left soft key | `X` |
+| Right soft key | `Z` |
+| Menu | `Q` |
+| Numeric keypad | `1`–`9`, `0` (`6` is the shared OK/6 slot) |
+| Phone keypad `#` | `A` |
+| Phone keypad `*` | `S` |
 | Exit | Escape |
 
-On this phone the arrow directions share keys with digits 3/5/7/9 and OK
-with digit 6, so the digit keys drive the same guest indices as the arrows.
+On this phone OK shares its guest slot with digit 6, so the `6` key is the
+single keyboard entry for both confirm and digit 6. Enter, W and RShift are
+unused; every guest slot has exactly one physical key. The arrows still share
+their guest slots with digits 3/5/7/9 as on the phone keypad.
+
+A connected physical gamepad uses the same RetroPad layout as the libretro
+core. Keyboard, gamepad and the optional keypad dock combine as a logical OR
+per guest key:
+
+| RetroPad Input | Phone Input |
+| --- | --- |
+| D-pad, left/right sticks | Direction pad |
+| A (South) | Left soft key |
+| B (East) | Right soft key |
+| X (North) | Phone keypad `*` |
+| Y (West) | Phone keypad `#` |
+| L (left shoulder) | Menu |
+| Hold L3 + D-pad/sticks | Number layer: digits 1–4 (up, down, left, right) |
+| Hold L3 + A / B / X / Y | Number layer: digits 5 / 6 / 7 / 8 |
+| Hold L3 + Start | Number layer: digit 9 |
+| Hold L3 + L | Number layer: digit 0 |
+
+L3 (left stick click) is a pure modifier: while held the normal pad keys are
+suppressed and the chords type the numeric keypad; L3 alone sends nothing.
+Because OK shares its guest slot with digit 6, the pad's only entry for that
+slot is L3 + B (digit 6). Start is unused in the base layer, and R, Select,
+L2, R2 and R3 are unused. See the
+[RetroArch Core](RetroArch-Core.md#retropad-button-mapping) guide for the same
+mapping in the libretro frontend.
+
+### Mouse and touch
+
+Holding the left mouse button over the 240x320 game area sends guest pen
+events: press sends pen down (selector 7), dragging sends pen move (selector
+9), and release sends pen up (selector 8) with the coordinates packed as
+`(x << 16) | y`. Titles with touch controls respond to clicks or drags;
+keypad-only titles ignore them. With `--virtual-keypad` enabled, the area
+below the game screen becomes the clickable keypad dock instead, while the
+game area keeps sending guest pen input.
+
+### Key remapping
+
+The `--remap` option rebinds a guest key to any host key using
+`GUEST_KEY:KEY` syntax. Guest key names are `0`–`9`, `q` (left soft key),
+`e` (right soft key), `enter` (OK), `left`, `right`, `up`, `down`, `n`
+(`*`), `m` (`#`), and `menu`; host keys use names such as `space`, `x`,
+`f1`, or `backspace`. Escape is always reserved for exiting. Because OK
+shares its guest key with digit 6 on this phone, `enter` and `6` name the
+same guest key and remapping either rebinds both:
+
+```bash
+# Rebind the shared OK/6 slot to Space instead of the 6 key
+snowfishemu path/to/game.app --remap 6:space
+
+# Put the dpad on WASD and bind Menu to Tab
+snowfishemu path/to/game.app --remap up:w --remap down:s --remap left:a --remap right:d \
+  --remap menu:tab
+```
 
 ## Virtual Keypad
 
@@ -121,9 +178,9 @@ snowfishemu path/to/game.app --virtual-keypad
 The window grows to fit the dock. Clicking a key with the left mouse button
 presses the matching guest key and holds it while the pointer stays on the
 button, so directions and other holds behave like the keyboard. The dock
-covers the soft keys, directions, OK, the T9 digits, Menu and `#`; the
-keyboard keeps working alongside it. The dock leaves out a `*` key because
-this phone has none mapped.
+covers the soft keys, directions, OK, the T9 digits, Menu, `*` and `#`; the
+keyboard and a connected gamepad keep working alongside it. Mouse presses on
+the game area above the dock are forwarded to the guest as pen/touch events.
 
 ## Offline Startup
 

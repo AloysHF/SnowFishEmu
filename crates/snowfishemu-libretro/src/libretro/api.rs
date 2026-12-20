@@ -84,22 +84,15 @@ mod keys {
     pub const SOFT_L: u8 = 10;
     pub const MENU: u8 = 11;
     pub const HASH: u8 = 18;
+    pub const STAR: u8 = 20;
     pub const SOFT_R: u8 = 25;
 }
 
 /// The guest key indices the libretro input mapping can press, in a fixed
 /// order so the pad and keyboard mappings can be merged per index.
-const MAPPED_KEYS: [u8; 18] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 18, 25];
-
-/// Maps a digit (0-9) onto its guest key index: digits 1-9 are indices 0-8
-/// and digit 0 is index 9, matching the standalone frontend's keypad.
-fn digit_index(digit: u32) -> u8 {
-    if digit == 0 {
-        9
-    } else {
-        (digit - 1) as u8
-    }
-}
+const MAPPED_KEYS: [u8; 19] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 18, 20, 25,
+];
 
 /// Loaded emulator state shared by the libretro entry points.
 struct Emulator {
@@ -532,7 +525,7 @@ pub extern "C" fn retro_run() {
     })
 }
 
-fn input_descriptors() -> [retro_input_descriptor; 16] {
+fn input_descriptors() -> [retro_input_descriptor; 12] {
     [
         retro_input_descriptor {
             port: 0,
@@ -567,69 +560,41 @@ fn input_descriptors() -> [retro_input_descriptor; 16] {
             device: RETRO_DEVICE_JOYPAD,
             index: 0,
             id: RETRO_DEVICE_ID_JOYPAD_A,
-            description: c"Confirm".as_ptr(),
+            description: c"Left Soft Key".as_ptr(),
         },
         retro_input_descriptor {
             port: 0,
             device: RETRO_DEVICE_JOYPAD,
             index: 0,
             id: RETRO_DEVICE_ID_JOYPAD_B,
-            description: c"Confirm".as_ptr(),
-        },
-        retro_input_descriptor {
-            port: 0,
-            device: RETRO_DEVICE_JOYPAD,
-            index: 0,
-            id: RETRO_DEVICE_ID_JOYPAD_START,
-            description: c"Confirm".as_ptr(),
+            description: c"Right Soft Key".as_ptr(),
         },
         retro_input_descriptor {
             port: 0,
             device: RETRO_DEVICE_JOYPAD,
             index: 0,
             id: RETRO_DEVICE_ID_JOYPAD_X,
-            description: c"Left Soft Key".as_ptr(),
+            description: c"Phone * Key".as_ptr(),
         },
         retro_input_descriptor {
             port: 0,
             device: RETRO_DEVICE_JOYPAD,
             index: 0,
             id: RETRO_DEVICE_ID_JOYPAD_Y,
-            description: c"Right Soft Key".as_ptr(),
-        },
-        retro_input_descriptor {
-            port: 0,
-            device: RETRO_DEVICE_JOYPAD,
-            index: 0,
-            id: RETRO_DEVICE_ID_JOYPAD_L,
-            description: c"Left Soft Key".as_ptr(),
-        },
-        retro_input_descriptor {
-            port: 0,
-            device: RETRO_DEVICE_JOYPAD,
-            index: 0,
-            id: RETRO_DEVICE_ID_JOYPAD_R,
-            description: c"Right Soft Key".as_ptr(),
-        },
-        retro_input_descriptor {
-            port: 0,
-            device: RETRO_DEVICE_JOYPAD,
-            index: 0,
-            id: RETRO_DEVICE_ID_JOYPAD_L2,
-            description: c"Menu".as_ptr(),
-        },
-        retro_input_descriptor {
-            port: 0,
-            device: RETRO_DEVICE_JOYPAD,
-            index: 0,
-            id: RETRO_DEVICE_ID_JOYPAD_R2,
             description: c"Phone # Key".as_ptr(),
         },
         retro_input_descriptor {
             port: 0,
             device: RETRO_DEVICE_JOYPAD,
             index: 0,
-            id: RETRO_DEVICE_ID_JOYPAD_SELECT,
+            id: RETRO_DEVICE_ID_JOYPAD_L,
+            description: c"Menu".as_ptr(),
+        },
+        retro_input_descriptor {
+            port: 0,
+            device: RETRO_DEVICE_JOYPAD,
+            index: 0,
+            id: RETRO_DEVICE_ID_JOYPAD_L3,
             description: c"Number Layer (hold)".as_ptr(),
         },
         retro_input_descriptor {
@@ -637,7 +602,7 @@ fn input_descriptors() -> [retro_input_descriptor; 16] {
             device: RETRO_DEVICE_POINTER,
             index: 0,
             id: RETRO_DEVICE_ID_POINTER_PRESSED,
-            description: c"On-Screen Keypad".as_ptr(),
+            description: c"Touch / Virtual Keypad".as_ptr(),
         },
         retro_input_descriptor {
             port: 0,
@@ -759,20 +724,44 @@ fn pointer_key(virtual_keypad: bool, x: i16, y: i16, pressed: bool) -> Option<u8
         .map(|button| button.key)
 }
 
-/// Poll the frontend pointer (mouse or touchscreen) into the keypad hold.
-fn update_pointer(emulator: &mut Emulator) {
-    if !emulator.virtual_keypad {
-        emulator.keypad.clear();
-        return;
+/// Resolve a pointer sample into the keypad key and guest touch point.
+///
+/// The dock below the guest screen drives the virtual keypad; the guest
+/// screen area drives the guest's pen events. A single pointer can only
+/// hold one of them at a time.
+fn pointer_target(
+    virtual_keypad: bool,
+    x: i16,
+    y: i16,
+    pressed: bool,
+) -> (Option<u8>, Option<(u16, u16)>) {
+    let keypad = virtual_keypad
+        .then(|| pointer_key(true, x, y, pressed))
+        .flatten();
+    if !pressed {
+        return (keypad, None);
     }
+    let canvas_x = pointer_to_canvas(x, DISPLAY_WIDTH);
+    let canvas_y = pointer_to_canvas(y, presented_height(virtual_keypad));
+    if virtual_keypad && canvas_y >= DISPLAY_HEIGHT as i32 {
+        (keypad, None)
+    } else {
+        (keypad, Some((canvas_x as u16, canvas_y as u16)))
+    }
+}
+
+/// Poll the frontend pointer (mouse or touchscreen) into the keypad hold
+/// and guest touch state.
+fn update_pointer(emulator: &mut Emulator) {
     let read = |id: u32| callbacks::input_state(0, RETRO_DEVICE_POINTER, 0, id);
-    let held = pointer_key(
-        true,
+    let (held, touch) = pointer_target(
+        emulator.virtual_keypad,
         read(RETRO_DEVICE_ID_POINTER_X),
         read(RETRO_DEVICE_ID_POINTER_Y),
         read(RETRO_DEVICE_ID_POINTER_PRESSED) != 0,
     );
     emulator.keypad.set(held);
+    emulator.machine.set_touch(touch);
 }
 
 /// Analog stick deflection (of the 0x7fff full range) required before a
@@ -784,7 +773,15 @@ const ANALOG_DEADZONE: i16 = 0x4000;
 /// Returns one entry per mapped guest key (in [`MAPPED_KEYS`] order) so
 /// every key is written each poll and releases propagate. Pure so the shared
 /// RetroPad layout can be unit-tested without a frontend; kept in lockstep
-/// with the standalone `pump_keys` mapping.
+/// with the standalone gamepad mapping.
+///
+/// The base layout is: D-pad and sticks move, A (South) is the left soft
+/// key, B (East) the right soft key, X (North) `*`, Y (West) `#`, and L
+/// opens Menu. Start is unused in the base layer because OK shares its guest
+/// slot with digit 6. Holding L3 suppresses the base layout and engages the
+/// number layer: directions type 1-4, A/B/X/Y type 5-8 (B is the shared
+/// OK/6 slot), Start types 9, and L types 0. L3 alone sends nothing. R,
+/// Select, L2, R2 and R3 are unused.
 fn retro_pad_key_states(
     is_pressed: impl Fn(u32) -> bool,
     analog: impl Fn(u32, u32) -> i16,
@@ -807,57 +804,38 @@ fn retro_pad_key_states(
     let down = is_pressed(RETRO_DEVICE_ID_JOYPAD_DOWN) || stick_down;
     let left = is_pressed(RETRO_DEVICE_ID_JOYPAD_LEFT) || stick_left;
     let right = is_pressed(RETRO_DEVICE_ID_JOYPAD_RIGHT) || stick_right;
-
-    // Number layer: holding Select turns the pad into a numeric keypad. The
-    // layout is grouped for easy recall — directions are digits 1-4 (up,
-    // down, left, right), face buttons are 5-8 (A, B, X, Y), Start is 9, and
-    // either shoulder is 0. Directions accept the D-pad and the sticks
-    // alike. Select itself sends nothing while the layer is engaged, and
-    // the pad's normal keys are suppressed until it is released.
-    if is_pressed(RETRO_DEVICE_ID_JOYPAD_SELECT) {
-        let chords = [
-            (1, up),
-            (2, down),
-            (3, left),
-            (4, right),
-            (5, is_pressed(RETRO_DEVICE_ID_JOYPAD_A)),
-            (6, is_pressed(RETRO_DEVICE_ID_JOYPAD_B)),
-            (7, is_pressed(RETRO_DEVICE_ID_JOYPAD_X)),
-            (8, is_pressed(RETRO_DEVICE_ID_JOYPAD_Y)),
-            (9, is_pressed(RETRO_DEVICE_ID_JOYPAD_START)),
-            (
-                0,
-                is_pressed(RETRO_DEVICE_ID_JOYPAD_L) || is_pressed(RETRO_DEVICE_ID_JOYPAD_R),
-            ),
-        ];
-        return chords
-            .into_iter()
-            .map(|(digit, pressed)| (digit_index(digit), pressed))
-            .collect();
-    }
-
-    // Confirm on any of the three natural face/start buttons.
-    let confirm = is_pressed(RETRO_DEVICE_ID_JOYPAD_A)
-        || is_pressed(RETRO_DEVICE_ID_JOYPAD_B)
-        || is_pressed(RETRO_DEVICE_ID_JOYPAD_START);
-    // X plus L duplicate the left soft key; Y plus R duplicate the right.
-    let soft_left = is_pressed(RETRO_DEVICE_ID_JOYPAD_X) || is_pressed(RETRO_DEVICE_ID_JOYPAD_L);
-    let soft_right = is_pressed(RETRO_DEVICE_ID_JOYPAD_Y) || is_pressed(RETRO_DEVICE_ID_JOYPAD_R);
+    let number_layer = is_pressed(RETRO_DEVICE_ID_JOYPAD_L3);
 
     MAPPED_KEYS
         .iter()
         .map(|&index| {
-            let pressed = match index {
-                keys::UP => up,
-                keys::DOWN => down,
-                keys::LEFT => left,
-                keys::RIGHT => right,
-                keys::OK => confirm,
-                keys::SOFT_L => soft_left,
-                keys::SOFT_R => soft_right,
-                keys::MENU => is_pressed(RETRO_DEVICE_ID_JOYPAD_L2),
-                keys::HASH => is_pressed(RETRO_DEVICE_ID_JOYPAD_R2),
-                _ => false,
+            let pressed = if number_layer {
+                match index {
+                    0 => up,
+                    1 => down,
+                    2 => left,
+                    3 => right,
+                    4 => is_pressed(RETRO_DEVICE_ID_JOYPAD_A),
+                    keys::OK => is_pressed(RETRO_DEVICE_ID_JOYPAD_B),
+                    6 => is_pressed(RETRO_DEVICE_ID_JOYPAD_X),
+                    7 => is_pressed(RETRO_DEVICE_ID_JOYPAD_Y),
+                    8 => is_pressed(RETRO_DEVICE_ID_JOYPAD_START),
+                    9 => is_pressed(RETRO_DEVICE_ID_JOYPAD_L),
+                    _ => false,
+                }
+            } else {
+                match index {
+                    keys::UP => up,
+                    keys::DOWN => down,
+                    keys::LEFT => left,
+                    keys::RIGHT => right,
+                    keys::SOFT_L => is_pressed(RETRO_DEVICE_ID_JOYPAD_A),
+                    keys::SOFT_R => is_pressed(RETRO_DEVICE_ID_JOYPAD_B),
+                    keys::STAR => is_pressed(RETRO_DEVICE_ID_JOYPAD_X),
+                    keys::HASH => is_pressed(RETRO_DEVICE_ID_JOYPAD_Y),
+                    keys::MENU => is_pressed(RETRO_DEVICE_ID_JOYPAD_L),
+                    _ => false,
+                }
             };
             (index, pressed)
         })
@@ -867,10 +845,10 @@ fn retro_pad_key_states(
 /// Map polled keyboard keys onto guest key states.
 ///
 /// The layout mirrors the standalone frontend's key map one-to-one so the
-/// same physical keys drive the same guest keys in both frontends: digits
-/// 1-9/0, the arrow keys, Enter, Z/X for the soft keys, M for the menu,
-/// and H for the phone keypad #.
-/// Direction keys have their own indices. OK shares its index with digit 6.
+/// same physical keys drive the same guest keys in both frontends: arrows
+/// move, X/Z are the soft keys, S is `*`, A is `#`, Q is Menu, and digits
+/// 1-9/0 drive the numeric keypad. OK shares its guest slot with digit 6,
+/// so `6` is the single entry for both; Enter, W and RShift are unused.
 fn keyboard_key_states(is_pressed: impl Fn(u32) -> bool) -> Vec<(u8, bool)> {
     let digit = |d: u32| is_pressed(RETROK_0 + d);
     MAPPED_KEYS
@@ -882,15 +860,16 @@ fn keyboard_key_states(is_pressed: impl Fn(u32) -> bool) -> Vec<(u8, bool)> {
                 2 => digit(3),
                 3 => digit(4),
                 4 => digit(5),
-                keys::OK => is_pressed(RETROK_RETURN) || digit(6),
+                keys::OK => digit(6),
                 6 => digit(7),
                 7 => digit(8),
                 8 => digit(9),
                 9 => digit(0),
-                keys::SOFT_L => is_pressed(RETROK_z),
-                keys::SOFT_R => is_pressed(RETROK_x),
-                keys::MENU => is_pressed(RETROK_m),
-                keys::HASH => is_pressed(RETROK_h),
+                keys::SOFT_L => is_pressed(RETROK_x),
+                keys::SOFT_R => is_pressed(RETROK_z),
+                keys::MENU => is_pressed(RETROK_q),
+                keys::HASH => is_pressed(RETROK_a),
+                keys::STAR => is_pressed(RETROK_s),
                 keys::UP => is_pressed(RETROK_UP),
                 keys::DOWN => is_pressed(RETROK_DOWN),
                 keys::LEFT => is_pressed(RETROK_LEFT),
@@ -904,10 +883,11 @@ fn keyboard_key_states(is_pressed: impl Fn(u32) -> bool) -> Vec<(u8, bool)> {
 
 /// Merge per-source key states into one per-index state.
 ///
-/// Sources are OR-combined, and the optional keypad hold is ORed in last so
-/// a dock press survives a simultaneous release on the pad or keyboard. The
-/// `seen` map marks which indices this poll can report on, so only those
-/// produce edge events.
+/// Sources are OR-combined (a plain union: every device can hold a guest key
+/// independently), and the optional keypad hold is ORed in last so a dock
+/// press survives a simultaneous release on the pad or keyboard. The `seen`
+/// map marks which indices this poll can report on, so only those produce
+/// edge events.
 fn merge_key_states(
     sources: impl IntoIterator<Item = (u8, bool)>,
     keypad: Option<u8>,
@@ -1088,6 +1068,16 @@ mod tests {
     use std::ffi::CString;
     use std::sync::Mutex;
 
+    /// Maps a digit (0-9) onto its guest key index: digits 1-9 are indices
+    /// 0-8 and digit 0 is index 9.
+    fn digit_index(digit: u32) -> u8 {
+        if digit == 0 {
+            9
+        } else {
+            (digit - 1) as u8
+        }
+    }
+
     /// Captured video frame: width, height, pitch, and raw XRGB8888 bytes.
     type VideoFrame = (u32, u32, usize, Vec<u8>);
 
@@ -1220,10 +1210,24 @@ mod tests {
         assert_eq!(ticks, 20);
     }
 
+    fn pressed_keys(states: Vec<(u8, bool)>) -> Vec<u8> {
+        states
+            .into_iter()
+            .filter_map(|(key, down)| down.then_some(key))
+            .collect()
+    }
+
+    fn pad_keys(button: u32, layer: bool) -> Vec<u8> {
+        pressed_keys(retro_pad_key_states(
+            |id| id == button || (layer && id == RETRO_DEVICE_ID_JOYPAD_L3),
+            |_, _| 0,
+        ))
+    }
+
     #[test]
     fn input_descriptors_cover_retropad_mapping() {
         let descriptors = input_descriptors();
-        let ids: Vec<u32> = descriptors[..13]
+        let ids: Vec<u32> = descriptors[..10]
             .iter()
             .map(|descriptor| descriptor.id)
             .collect();
@@ -1236,122 +1240,133 @@ mod tests {
                 RETRO_DEVICE_ID_JOYPAD_RIGHT,
                 RETRO_DEVICE_ID_JOYPAD_A,
                 RETRO_DEVICE_ID_JOYPAD_B,
-                RETRO_DEVICE_ID_JOYPAD_START,
                 RETRO_DEVICE_ID_JOYPAD_X,
                 RETRO_DEVICE_ID_JOYPAD_Y,
                 RETRO_DEVICE_ID_JOYPAD_L,
-                RETRO_DEVICE_ID_JOYPAD_R,
-                RETRO_DEVICE_ID_JOYPAD_L2,
-                RETRO_DEVICE_ID_JOYPAD_R2,
+                RETRO_DEVICE_ID_JOYPAD_L3,
             ]
         );
-        assert_eq!(descriptors[13].id, RETRO_DEVICE_ID_JOYPAD_SELECT);
-        assert!(!descriptors[13].description.is_null());
-        assert_eq!(descriptors[14].device, RETRO_DEVICE_POINTER);
-        assert_eq!(descriptors[14].id, RETRO_DEVICE_ID_POINTER_PRESSED);
-        assert!(!descriptors[14].description.is_null());
-        assert!(descriptors[15].description.is_null());
-    }
-
-    /// The shared RetroPad layout must reach every non-digit guest key:
-    /// soft keys, confirm, menu, #, and the D-pad.
-    #[test]
-    fn retro_pad_mapping_reaches_every_non_digit_guest_key() {
-        let zero = |_index: u32, _id: u32| 0;
-        let mut reached = std::collections::HashSet::new();
-        for button in [
-            RETRO_DEVICE_ID_JOYPAD_UP,
-            RETRO_DEVICE_ID_JOYPAD_DOWN,
-            RETRO_DEVICE_ID_JOYPAD_LEFT,
-            RETRO_DEVICE_ID_JOYPAD_RIGHT,
-            RETRO_DEVICE_ID_JOYPAD_A,
-            RETRO_DEVICE_ID_JOYPAD_B,
-            RETRO_DEVICE_ID_JOYPAD_X,
-            RETRO_DEVICE_ID_JOYPAD_Y,
-            RETRO_DEVICE_ID_JOYPAD_START,
-            RETRO_DEVICE_ID_JOYPAD_L,
-            RETRO_DEVICE_ID_JOYPAD_R,
-            RETRO_DEVICE_ID_JOYPAD_L2,
-            RETRO_DEVICE_ID_JOYPAD_R2,
-        ] {
-            let states = retro_pad_key_states(|id| id == button, zero);
-            for (key, pressed) in states {
-                if pressed {
-                    reached.insert(key);
-                }
-            }
-        }
+        let labels: Vec<&str> = descriptors[..10]
+            .iter()
+            .map(|descriptor| {
+                assert_eq!(descriptor.device, RETRO_DEVICE_JOYPAD);
+                assert!(!descriptor.description.is_null());
+                unsafe { CStr::from_ptr(descriptor.description) }
+                    .to_str()
+                    .unwrap()
+            })
+            .collect();
         assert_eq!(
-            reached,
+            labels,
             [
-                keys::UP,
-                keys::DOWN,
-                keys::LEFT,
-                keys::RIGHT,
-                keys::OK,
-                keys::SOFT_L,
-                keys::SOFT_R,
-                keys::MENU,
-                keys::HASH,
+                "D-Pad Up",
+                "D-Pad Down",
+                "D-Pad Left",
+                "D-Pad Right",
+                "Left Soft Key",
+                "Right Soft Key",
+                "Phone * Key",
+                "Phone # Key",
+                "Menu",
+                "Number Layer (hold)",
             ]
-            .into_iter()
-            .collect()
         );
+        assert_eq!(descriptors[10].device, RETRO_DEVICE_POINTER);
+        assert_eq!(descriptors[10].id, RETRO_DEVICE_ID_POINTER_PRESSED);
+        assert_eq!(
+            // SAFETY: non-terminator descriptor points at a literal.
+            unsafe { CStr::from_ptr(descriptors[10].description) }
+                .to_str()
+                .unwrap(),
+            "Touch / Virtual Keypad"
+        );
+        assert!(descriptors[11].description.is_null());
     }
 
     #[test]
     fn retro_pad_mapping_matches_the_shared_layout() {
-        // A face button, B, and Start all confirm (guest 5).
-        for button in [
-            RETRO_DEVICE_ID_JOYPAD_A,
-            RETRO_DEVICE_ID_JOYPAD_B,
-            RETRO_DEVICE_ID_JOYPAD_START,
-        ] {
-            let states = retro_pad_key_states(|id| id == button, |_index, _id| 0);
-            assert_eq!(
-                states
-                    .into_iter()
-                    .filter(|(_, pressed)| *pressed)
-                    .collect::<Vec<_>>(),
-                [(keys::OK, true)]
-            );
-        }
-
-        // X and L are the left soft key, Y and R the right.
-        for (button, guest) in [
-            (RETRO_DEVICE_ID_JOYPAD_X, keys::SOFT_L),
-            (RETRO_DEVICE_ID_JOYPAD_L, keys::SOFT_L),
-            (RETRO_DEVICE_ID_JOYPAD_Y, keys::SOFT_R),
-            (RETRO_DEVICE_ID_JOYPAD_R, keys::SOFT_R),
-            (RETRO_DEVICE_ID_JOYPAD_L2, keys::MENU),
-            (RETRO_DEVICE_ID_JOYPAD_R2, keys::HASH),
-        ] {
-            let states = retro_pad_key_states(|id| id == button, |_index, _id| 0);
-            assert_eq!(
-                states
-                    .into_iter()
-                    .filter(|(_, pressed)| *pressed)
-                    .collect::<Vec<_>>(),
-                [(guest, true)]
-            );
-        }
-
-        // D-pad buttons map onto the phone's arrow indices.
         for (button, guest) in [
             (RETRO_DEVICE_ID_JOYPAD_UP, keys::UP),
             (RETRO_DEVICE_ID_JOYPAD_DOWN, keys::DOWN),
             (RETRO_DEVICE_ID_JOYPAD_LEFT, keys::LEFT),
             (RETRO_DEVICE_ID_JOYPAD_RIGHT, keys::RIGHT),
+            (RETRO_DEVICE_ID_JOYPAD_A, keys::SOFT_L),
+            (RETRO_DEVICE_ID_JOYPAD_B, keys::SOFT_R),
+            (RETRO_DEVICE_ID_JOYPAD_X, keys::STAR),
+            (RETRO_DEVICE_ID_JOYPAD_Y, keys::HASH),
+            (RETRO_DEVICE_ID_JOYPAD_L, keys::MENU),
         ] {
-            let states = retro_pad_key_states(|id| id == button, |_index, _id| 0);
-            assert_eq!(
-                states
-                    .into_iter()
-                    .filter(|(_, pressed)| *pressed)
-                    .collect::<Vec<_>>(),
-                [(guest, true)]
+            assert_eq!(pad_keys(button, false), [guest], "button {button}");
+        }
+        for button in [
+            RETRO_DEVICE_ID_JOYPAD_START,
+            RETRO_DEVICE_ID_JOYPAD_SELECT,
+            RETRO_DEVICE_ID_JOYPAD_R,
+            RETRO_DEVICE_ID_JOYPAD_L2,
+            RETRO_DEVICE_ID_JOYPAD_R2,
+            RETRO_DEVICE_ID_JOYPAD_L3,
+            RETRO_DEVICE_ID_JOYPAD_R3,
+        ] {
+            assert!(
+                pad_keys(button, false).is_empty(),
+                "button {button} must not be mapped"
             );
         }
+    }
+
+    #[test]
+    fn retro_pad_mapping_reaches_every_guest_key_exactly_once() {
+        assert_eq!(MAPPED_KEYS.len(), 19);
+        let zero = |_index: u32, _id: u32| 0;
+        let mut counts = [0usize; 32];
+        for (button, layer) in [
+            (RETRO_DEVICE_ID_JOYPAD_UP, false),
+            (RETRO_DEVICE_ID_JOYPAD_DOWN, false),
+            (RETRO_DEVICE_ID_JOYPAD_LEFT, false),
+            (RETRO_DEVICE_ID_JOYPAD_RIGHT, false),
+            (RETRO_DEVICE_ID_JOYPAD_A, false),
+            (RETRO_DEVICE_ID_JOYPAD_B, false),
+            (RETRO_DEVICE_ID_JOYPAD_X, false),
+            (RETRO_DEVICE_ID_JOYPAD_Y, false),
+            (RETRO_DEVICE_ID_JOYPAD_L, false),
+            (RETRO_DEVICE_ID_JOYPAD_START, false),
+            (RETRO_DEVICE_ID_JOYPAD_SELECT, false),
+            (RETRO_DEVICE_ID_JOYPAD_R, false),
+            (RETRO_DEVICE_ID_JOYPAD_L2, false),
+            (RETRO_DEVICE_ID_JOYPAD_R2, false),
+            (RETRO_DEVICE_ID_JOYPAD_R3, false),
+            (RETRO_DEVICE_ID_JOYPAD_UP, true),
+            (RETRO_DEVICE_ID_JOYPAD_DOWN, true),
+            (RETRO_DEVICE_ID_JOYPAD_LEFT, true),
+            (RETRO_DEVICE_ID_JOYPAD_RIGHT, true),
+            (RETRO_DEVICE_ID_JOYPAD_A, true),
+            (RETRO_DEVICE_ID_JOYPAD_B, true),
+            (RETRO_DEVICE_ID_JOYPAD_X, true),
+            (RETRO_DEVICE_ID_JOYPAD_Y, true),
+            (RETRO_DEVICE_ID_JOYPAD_START, true),
+            (RETRO_DEVICE_ID_JOYPAD_L, true),
+            (RETRO_DEVICE_ID_JOYPAD_SELECT, true),
+            (RETRO_DEVICE_ID_JOYPAD_R, true),
+            (RETRO_DEVICE_ID_JOYPAD_L2, true),
+            (RETRO_DEVICE_ID_JOYPAD_R2, true),
+            (RETRO_DEVICE_ID_JOYPAD_R3, true),
+        ] {
+            let states = retro_pad_key_states(
+                |id| id == button || (layer && id == RETRO_DEVICE_ID_JOYPAD_L3),
+                zero,
+            );
+            assert_eq!(states.len(), MAPPED_KEYS.len());
+            for key in pressed_keys(states) {
+                counts[usize::from(key)] += 1;
+            }
+        }
+        for slot in MAPPED_KEYS {
+            assert_eq!(counts[usize::from(slot)], 1, "guest slot {slot}");
+        }
+        assert!(counts
+            .iter()
+            .enumerate()
+            .all(|(slot, &count)| count == 0 || MAPPED_KEYS.contains(&(slot as u8))));
     }
 
     #[test]
@@ -1365,13 +1380,7 @@ mod tests {
                 0
             }
         });
-        assert_eq!(
-            states
-                .into_iter()
-                .filter(|(_, pressed)| *pressed)
-                .collect::<Vec<_>>(),
-            [(keys::UP, true)]
-        );
+        assert_eq!(pressed_keys(states), [keys::UP]);
 
         // Full +X deflection reaches only the right key.
         let states = retro_pad_key_states(none, |index, id| {
@@ -1381,13 +1390,7 @@ mod tests {
                 0
             }
         });
-        assert_eq!(
-            states
-                .into_iter()
-                .filter(|(_, pressed)| *pressed)
-                .collect::<Vec<_>>(),
-            [(keys::RIGHT, true)]
-        );
+        assert_eq!(pressed_keys(states), [keys::RIGHT]);
 
         // Values inside the deadzone report nothing.
         let states = retro_pad_key_states(none, |_index, _id| ANALOG_DEADZONE - 1);
@@ -1395,105 +1398,155 @@ mod tests {
     }
 
     /// The keyboard layout must mirror the standalone key map and reach
-    /// every mapped guest key, digits included.
+    /// every mapped guest key exactly once.
     #[test]
-    fn keyboard_mapping_reaches_every_mapped_guest_key() {
+    fn keyboard_mapping_reaches_every_guest_key_exactly_once() {
         let none = |_key: u32| false;
         let idle = keyboard_key_states(none);
+        assert_eq!(idle.len(), MAPPED_KEYS.len());
         assert!(idle.into_iter().all(|(_, pressed)| !pressed));
 
-        let mut reached = std::collections::HashSet::new();
-        for keysym in (RETROK_0..=RETROK_9).chain([
-            RETROK_RETURN,
-            RETROK_z,
-            RETROK_x,
-            RETROK_m,
-            RETROK_h,
-            RETROK_UP,
-            RETROK_DOWN,
-            RETROK_LEFT,
-            RETROK_RIGHT,
-        ]) {
-            for (key, pressed) in keyboard_key_states(|key| key == keysym) {
-                if pressed {
-                    reached.insert(key);
-                }
-            }
-        }
-        assert_eq!(reached, MAPPED_KEYS.into_iter().collect());
-    }
-
-    #[test]
-    fn keyboard_mapping_matches_the_standalone_layout() {
-        // Digits 1-9 map to guest indices 0-8 and 0 to 9.
-        for keysym_digit in 1..=9u32 {
-            let states = keyboard_key_states(|key| key == RETROK_0 + keysym_digit);
-            assert_eq!(
-                states
-                    .into_iter()
-                    .filter(|(_, pressed)| *pressed)
-                    .collect::<Vec<_>>(),
-                [((keysym_digit - 1) as u8, true)]
-            );
-        }
-        let states = keyboard_key_states(|key| key == RETROK_0);
-        assert_eq!(
-            states
-                .into_iter()
-                .filter(|(_, pressed)| *pressed)
-                .collect::<Vec<_>>(),
-            [(9u8, true)]
-        );
-
-        // Enter confirms; Z/X are the soft keys; arrows drive the D-pad.
-        for (keysym, guest) in [
-            (RETROK_RETURN, keys::OK),
-            (RETROK_z, keys::SOFT_L),
-            (RETROK_x, keys::SOFT_R),
-            (RETROK_m, keys::MENU),
-            (RETROK_h, keys::HASH),
+        let bindings = [
+            (RETROK_1, 0),
+            (RETROK_2, 1),
+            (RETROK_3, 2),
+            (RETROK_4, 3),
+            (RETROK_5, 4),
+            (RETROK_6, keys::OK),
+            (RETROK_7, 6),
+            (RETROK_8, 7),
+            (RETROK_9, 8),
+            (RETROK_0, 9),
+            (RETROK_x, keys::SOFT_L),
+            (RETROK_z, keys::SOFT_R),
+            (RETROK_s, keys::STAR),
+            (RETROK_a, keys::HASH),
+            (RETROK_q, keys::MENU),
             (RETROK_UP, keys::UP),
             (RETROK_DOWN, keys::DOWN),
             (RETROK_LEFT, keys::LEFT),
             (RETROK_RIGHT, keys::RIGHT),
-        ] {
-            let states = keyboard_key_states(|key| key == keysym);
+        ];
+        assert_eq!(bindings.len(), MAPPED_KEYS.len());
+        let mut counts = [0usize; 32];
+        for (keysym, guest) in bindings {
             assert_eq!(
-                states
-                    .into_iter()
-                    .filter(|(_, pressed)| *pressed)
-                    .collect::<Vec<_>>(),
-                [(guest, true)]
+                pressed_keys(keyboard_key_states(|key| key == keysym)),
+                [guest],
+                "keysym {keysym}"
+            );
+            counts[usize::from(guest)] += 1;
+        }
+        for slot in MAPPED_KEYS {
+            assert_eq!(counts[usize::from(slot)], 1, "guest slot {slot}");
+        }
+    }
+
+    #[test]
+    fn keyboard_unused_keys_and_enter_do_not_press_anything() {
+        for keysym in [RETROK_RETURN, RETROK_w, RETROK_RSHIFT, RETROK_m, RETROK_h] {
+            assert!(
+                pressed_keys(keyboard_key_states(|key| key == keysym)).is_empty(),
+                "keysym {keysym} must not be mapped"
             );
         }
     }
 
-    /// Keyboard and pad must combine as a logical OR per guest key, the same
-    /// merge the standalone frontend applies.
     #[test]
-    fn keyboard_and_pad_combine_per_key() {
-        // Digit 3 and the D-pad Up have independent states.
-        let keyboard = keyboard_key_states(|key| key == RETROK_0 + 3);
-        let pad = retro_pad_key_states(|id| id == RETRO_DEVICE_ID_JOYPAD_UP, |_, _| 0);
-        let mut merged = std::collections::HashMap::new();
-        for (key, pressed) in keyboard.into_iter().chain(pad) {
-            *merged.entry(key).or_insert(false) |= pressed;
-        }
-        assert!(merged[&keys::UP]);
-        assert!(merged[&digit_index(3)]);
+    fn ok_and_digit_six_have_only_one_keyboard_entry() {
+        assert_eq!(
+            pressed_keys(keyboard_key_states(|key| key == RETROK_6)),
+            [keys::OK]
+        );
+        assert!(pressed_keys(keyboard_key_states(|key| key == RETROK_RETURN)).is_empty());
+    }
 
-        // Digit 6 and Enter both drive the confirm key.
-        let keyboard = keyboard_key_states(|key| key == RETROK_RETURN);
+    #[test]
+    fn retroarch_default_bindings_match_the_keyboard_table() {
+        let zero = |_index: u32, _id: u32| 0;
+        for (keysym, pad_button) in [
+            (RETROK_x, RETRO_DEVICE_ID_JOYPAD_A),
+            (RETROK_z, RETRO_DEVICE_ID_JOYPAD_B),
+            (RETROK_s, RETRO_DEVICE_ID_JOYPAD_X),
+            (RETROK_a, RETRO_DEVICE_ID_JOYPAD_Y),
+            (RETROK_q, RETRO_DEVICE_ID_JOYPAD_L),
+            (RETROK_UP, RETRO_DEVICE_ID_JOYPAD_UP),
+            (RETROK_DOWN, RETRO_DEVICE_ID_JOYPAD_DOWN),
+            (RETROK_LEFT, RETRO_DEVICE_ID_JOYPAD_LEFT),
+            (RETROK_RIGHT, RETRO_DEVICE_ID_JOYPAD_RIGHT),
+            (RETROK_RETURN, RETRO_DEVICE_ID_JOYPAD_START),
+            (RETROK_w, RETRO_DEVICE_ID_JOYPAD_R),
+        ] {
+            let keyboard = pressed_keys(keyboard_key_states(|key| key == keysym));
+            let pad = pressed_keys(retro_pad_key_states(|id| id == pad_button, zero));
+            assert_eq!(
+                keyboard, pad,
+                "keysym {keysym} -> joypad {pad_button} must agree"
+            );
+        }
+        assert_eq!(
+            pressed_keys(keyboard_key_states(|key| key == RETROK_x)),
+            [keys::SOFT_L]
+        );
+        assert_eq!(
+            pressed_keys(keyboard_key_states(|key| key == RETROK_z)),
+            [keys::SOFT_R]
+        );
+        assert_eq!(
+            pressed_keys(keyboard_key_states(|key| key == RETROK_s)),
+            [keys::STAR]
+        );
+        assert_eq!(
+            pressed_keys(keyboard_key_states(|key| key == RETROK_a)),
+            [keys::HASH]
+        );
+        assert_eq!(
+            pressed_keys(keyboard_key_states(|key| key == RETROK_q)),
+            [keys::MENU]
+        );
+        assert!(pressed_keys(keyboard_key_states(|key| key == RETROK_RETURN)).is_empty());
+        assert!(pressed_keys(retro_pad_key_states(
+            |id| id == RETRO_DEVICE_ID_JOYPAD_START,
+            zero
+        ))
+        .is_empty());
+    }
+
+    /// Keyboard and pad must combine as a plain union per guest key, matching
+    /// the standalone frontend.
+    #[test]
+    fn keyboard_and_pad_combine_as_a_union() {
+        // Digit 3 and the D-pad Up are independent.
+        let keyboard = keyboard_key_states(|key| key == RETROK_3);
+        let pad = retro_pad_key_states(|id| id == RETRO_DEVICE_ID_JOYPAD_UP, |_, _| 0);
+        let (merged, seen) = merge_key_states(keyboard.into_iter().chain(pad), None);
+        assert!(seen[usize::from(keys::UP)]);
+        assert!(merged[usize::from(keys::UP)]);
+        assert!(seen[2]);
+        assert!(merged[2]);
+
+        // Keyboard 6 and pad L3+B both reach the single OK/6 slot.
+        let keyboard = keyboard_key_states(|key| key == RETROK_6);
         let pad = retro_pad_key_states(
-            |id| id == RETRO_DEVICE_ID_JOYPAD_SELECT || id == RETRO_DEVICE_ID_JOYPAD_B,
+            |id| id == RETRO_DEVICE_ID_JOYPAD_L3 || id == RETRO_DEVICE_ID_JOYPAD_B,
             |_, _| 0,
         );
-        let mut merged = std::collections::HashMap::new();
-        for (key, pressed) in keyboard.into_iter().chain(pad) {
-            *merged.entry(key).or_insert(false) |= pressed;
-        }
-        assert!(merged[&keys::OK]);
-        assert!(!merged[&keys::SOFT_L]);
+        let (merged, _) = merge_key_states(keyboard.into_iter().chain(pad), None);
+        assert!(merged[usize::from(keys::OK)]);
+        assert!(!merged[usize::from(keys::SOFT_R)]);
+
+        // Keyboard X and pad A both reach the left soft key.
+        let keyboard = keyboard_key_states(|key| key == RETROK_x);
+        let pad = retro_pad_key_states(|id| id == RETRO_DEVICE_ID_JOYPAD_A, |_, _| 0);
+        let (merged, _) = merge_key_states(keyboard.into_iter().chain(pad), None);
+        assert!(merged[usize::from(keys::SOFT_L)]);
+
+        // A held keyboard key is never suppressed by the pad.
+        let keyboard = keyboard_key_states(|key| key == RETROK_z);
+        let pad = retro_pad_key_states(|id| id == RETRO_DEVICE_ID_JOYPAD_A, |_, _| 0);
+        let (merged, _) = merge_key_states(keyboard.into_iter().chain(pad), None);
+        assert!(merged[usize::from(keys::SOFT_R)]);
+        assert!(merged[usize::from(keys::SOFT_L)]);
     }
 
     /// Inverse of `pointer_to_canvas`: a pointer sample that lands on `pixel`.
@@ -1511,11 +1564,35 @@ mod tests {
     #[test]
     fn pointer_resolves_the_dock_button_under_it() {
         let layout = Layout::new(DISPLAY_WIDTH, DISPLAY_HEIGHT);
-        // Row 3 column 0 is digit 1, row 6 column 1 is digit 0, and the
+        // Row 3 column 0 is digit 1, row 6 column 0/1 are * and 0, and the
         // centre of row 1 is the shared OK confirm key.
         assert_eq!(press_at(layout.button_rect(3, 0).unwrap()), Some(0));
+        assert_eq!(
+            press_at(layout.button_rect(6, 0).unwrap()),
+            Some(keys::STAR)
+        );
         assert_eq!(press_at(layout.button_rect(6, 1).unwrap()), Some(9));
         assert_eq!(press_at(layout.button_rect(1, 1).unwrap()), Some(keys::OK));
+    }
+
+    #[test]
+    fn pointer_guest_area_maps_to_guest_touch() {
+        let x = pointer_for(120, DISPLAY_WIDTH);
+        let y = pointer_for(160, presented_height(false));
+        assert_eq!(pointer_target(false, x, y, true), (None, Some((120, 160))));
+
+        let y = pointer_for(160, presented_height(true));
+        assert_eq!(pointer_target(true, x, y, true), (None, Some((120, 160))));
+
+        let layout = Layout::new(DISPLAY_WIDTH, DISPLAY_HEIGHT);
+        let ok = layout.button_rect(1, 1).unwrap();
+        let dock_x = pointer_for(ok.x + ok.width / 2, DISPLAY_WIDTH);
+        let dock_y = pointer_for(ok.y + ok.height / 2, presented_height(true));
+        assert_eq!(
+            pointer_target(true, dock_x, dock_y, true),
+            (Some(keys::OK), None)
+        );
+        assert_eq!(pointer_target(true, dock_x, dock_y, false), (None, None));
     }
 
     #[test]
@@ -1550,12 +1627,10 @@ mod tests {
         assert!(pressed[9]);
     }
 
-    /// Holding Select turns the pad into a grouped digit layer — directions
-    /// 1-4, face buttons 5-8, Start 9, shoulders 0 — so digits are reachable
-    /// from a pad in both frontends.
+    /// Holding L3 turns the pad into the number layer — directions 1-4,
+    /// face buttons 5-8, Start 9, L 0 — with no other entry per digit.
     #[test]
     fn number_layer_maps_digits_in_grouped_order() {
-        let layer = |id: u32| id == RETRO_DEVICE_ID_JOYPAD_SELECT;
         let chords = [
             (RETRO_DEVICE_ID_JOYPAD_UP, 1u32),
             (RETRO_DEVICE_ID_JOYPAD_DOWN, 2),
@@ -1567,40 +1642,53 @@ mod tests {
             (RETRO_DEVICE_ID_JOYPAD_Y, 8),
             (RETRO_DEVICE_ID_JOYPAD_START, 9),
             (RETRO_DEVICE_ID_JOYPAD_L, 0),
-            (RETRO_DEVICE_ID_JOYPAD_R, 0),
         ];
         for (button, digit) in chords {
-            let states = retro_pad_key_states(|id| layer(id) || id == button, |_, _| 0);
-            let pressed: Vec<(u8, bool)> = states.into_iter().filter(|(_, down)| *down).collect();
             assert_eq!(
-                pressed,
-                [(digit_index(digit), true)],
-                "button {button} -> digit {digit}"
+                pad_keys(button, true),
+                [digit_index(digit)],
+                "L3 + button {button} -> digit {digit}"
+            );
+        }
+        for button in [
+            RETRO_DEVICE_ID_JOYPAD_SELECT,
+            RETRO_DEVICE_ID_JOYPAD_R,
+            RETRO_DEVICE_ID_JOYPAD_L2,
+            RETRO_DEVICE_ID_JOYPAD_R2,
+            RETRO_DEVICE_ID_JOYPAD_R3,
+        ] {
+            assert!(
+                pad_keys(button, true).is_empty(),
+                "L3 + button {button} must not be mapped"
             );
         }
     }
 
     #[test]
     fn number_layer_suppresses_the_normal_pad_keys() {
-        // Select + X (the soft-key chord) must emit digit 7 only, never the
-        // left soft key.
-        let states = retro_pad_key_states(
-            |id| id == RETRO_DEVICE_ID_JOYPAD_SELECT || id == RETRO_DEVICE_ID_JOYPAD_X,
-            |_, _| 0,
-        );
-        let pressed: Vec<(u8, bool)> = states.into_iter().filter(|(_, down)| *down).collect();
-        assert_eq!(pressed, [(digit_index(7), true)]);
-
-        // Select alone sends nothing (it is a pure modifier).
-        let states = retro_pad_key_states(|id| id == RETRO_DEVICE_ID_JOYPAD_SELECT, |_, _| 0);
-        assert!(states.into_iter().all(|(_, down)| !down));
+        // L3 + X is digit 7 only, never the `*` key.
+        assert_eq!(pad_keys(RETRO_DEVICE_ID_JOYPAD_X, true), [6]);
+        // L3 + B is digit 6 (the shared OK/6 slot), never the right soft key.
+        assert_eq!(pad_keys(RETRO_DEVICE_ID_JOYPAD_B, true), [keys::OK]);
+        // L3 + A is digit 5 only, never the left soft key.
+        assert_eq!(pad_keys(RETRO_DEVICE_ID_JOYPAD_A, true), [4]);
+        // L3 + Up is digit 1 only, never the up key.
+        assert_eq!(pad_keys(RETRO_DEVICE_ID_JOYPAD_UP, true), [0]);
+        // L3 + L is digit 0 only, never Menu.
+        assert_eq!(pad_keys(RETRO_DEVICE_ID_JOYPAD_L, true), [9]);
+        // L3 alone sends nothing and is a pure modifier.
+        assert!(pressed_keys(retro_pad_key_states(
+            |id| id == RETRO_DEVICE_ID_JOYPAD_L3,
+            |_, _| 0
+        ))
+        .is_empty());
     }
 
     #[test]
     fn number_layer_direction_chords_accept_the_sticks() {
-        // Stick up past the deadzone while Select is held produces digit 1.
+        // Stick up past the deadzone while L3 is held produces digit 1.
         let states = retro_pad_key_states(
-            |id| id == RETRO_DEVICE_ID_JOYPAD_SELECT,
+            |id| id == RETRO_DEVICE_ID_JOYPAD_L3,
             |index, id| {
                 if index == RETRO_DEVICE_INDEX_ANALOG_LEFT && id == RETRO_DEVICE_ID_ANALOG_Y {
                     -i16::MAX
@@ -1609,8 +1697,7 @@ mod tests {
                 }
             },
         );
-        let pressed: Vec<(u8, bool)> = states.into_iter().filter(|(_, down)| *down).collect();
-        assert_eq!(pressed, [(digit_index(1), true)]);
+        assert_eq!(pressed_keys(states), [digit_index(1)]);
     }
 
     #[test]
@@ -1832,8 +1919,8 @@ mod tests {
             .count()
         };
         let wave_inputs = [
-            (RETRO_DEVICE_KEYBOARD, RETROK_h),
-            (RETRO_DEVICE_JOYPAD, RETRO_DEVICE_ID_JOYPAD_R2),
+            (RETRO_DEVICE_KEYBOARD, RETROK_a),
+            (RETRO_DEVICE_JOYPAD, RETRO_DEVICE_ID_JOYPAD_Y),
         ];
         let observations = wave_inputs.map(|wave_input| {
             assert!(retro_load_game(&info));
@@ -1841,7 +1928,7 @@ mod tests {
             let advance = |frames: std::ops::Range<u32>| {
                 for frame in frames {
                     *INPUT.lock().unwrap() = if confirms.contains(&frame) {
-                        Some((RETRO_DEVICE_KEYBOARD, RETROK_z))
+                        Some((RETRO_DEVICE_KEYBOARD, RETROK_x))
                     } else {
                         (frame == 830).then_some(wave_input)
                     };
@@ -1869,6 +1956,75 @@ mod tests {
             assert!(gate > 20, "enemies leave the gate after input {input:?}");
             assert_eq!(road_before, 0, "enemies have yet to reach the lower road");
             assert!(road_after > 20, "enemies advance down the road");
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the QVGA Three Kingdoms package and its sibling resources (set SF_SANGUO_TD8_APP)"]
+    fn three_kingdoms_opens_the_overview_map_from_keyboard_and_pad() {
+        let _content_lock = CONTENT_LOCK.lock().unwrap();
+        let path = std::env::var("SF_SANGUO_TD8_APP").expect("set SF_SANGUO_TD8_APP");
+        let path = CString::new(path).unwrap();
+        let info = retro_game_info {
+            path: path.as_ptr(),
+            data: ptr::null(),
+            size: 0,
+            meta: ptr::null(),
+        };
+        retro_set_environment(test_environment);
+        retro_set_video_refresh(test_video_refresh);
+        retro_set_input_poll(test_input_poll);
+        retro_set_input_state(test_input_state);
+        retro_init();
+
+        let star_inputs = [
+            (RETRO_DEVICE_KEYBOARD, RETROK_s),
+            (RETRO_DEVICE_JOYPAD, RETRO_DEVICE_ID_JOYPAD_X),
+        ];
+        let observations = star_inputs.map(|star_input| {
+            assert!(retro_load_game(&info));
+            let confirms = [120, 300, 350, 400, 450, 500, 555, 605, 655, 705, 755, 805];
+            let advance = |frames: std::ops::Range<u32>| {
+                for frame in frames {
+                    *INPUT.lock().unwrap() = if confirms.contains(&frame) {
+                        Some((RETRO_DEVICE_KEYBOARD, RETROK_x))
+                    } else {
+                        (frame == 900).then_some(star_input)
+                    };
+                    for _ in 0..PACING_FPS / GUEST_TICK_RATE {
+                        retro_run();
+                    }
+                }
+            };
+            let snapshot = || {
+                LAST_VIDEO
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .expect("video was not submitted")
+                    .3
+                    .clone()
+            };
+            advance(0..899);
+            let before = snapshot();
+            advance(899..940);
+            let after = snapshot();
+            retro_unload_game();
+            before
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(after.as_chunks::<4>().0.iter())
+                .filter(|(a, b)| a != b)
+                .count()
+        });
+        retro_deinit();
+
+        for (input, changed) in star_inputs.into_iter().zip(observations) {
+            assert!(
+                changed > 20_000,
+                "input {input:?} opens the overview map: {changed} pixels"
+            );
         }
     }
 

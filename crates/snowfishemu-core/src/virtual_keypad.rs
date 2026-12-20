@@ -3,8 +3,7 @@
 //!
 //! The keypad is a phone-shaped 3x7 grid drawn below the guest screen. It
 //! exposes the guest keys the STEP phone provides: digits 0-9, left/right soft
-//! keys, OK, Menu, the four directions, and `#`. The platform has no mapped
-//! `*` key, so the grid carries no such button.
+//! keys, OK, Menu, the four directions, `*`, and `#`.
 //!
 //! On this handset OK shares its key code with digit 6, so the centre button
 //! and the `6` key drive the same guest index.
@@ -30,13 +29,15 @@ pub const KEY_UP: u8 = 13;
 pub const KEY_DOWN: u8 = 14;
 /// Guest key index for `#`.
 pub const KEY_HASH: u8 = 18;
+/// Guest key index for `*`.
+pub const KEY_STAR: u8 = 20;
 
 /// Number of keypad columns.
 pub const COLUMNS: usize = 3;
 /// Number of keypad rows.
 ///
 /// Seven rows keep the reference phone's shape: soft keys and up, left/OK/
-/// right, down alone on its row, then the three T9 digit rows and Menu/0/`#`.
+/// right, Menu/down, then the three T9 digit rows and `*`/0/`#`.
 pub const ROWS: usize = 7;
 
 /// One keypad button.
@@ -52,8 +53,8 @@ const fn button(key: u8, label: &'static str) -> Option<KeypadButton> {
     Some(KeypadButton { key, label })
 }
 
-/// Empty cell in the grid. The down row keeps its two unused cells empty, so
-/// these placeholders keep the table rectangular.
+/// Empty cell in the grid. The down row keeps its unused right cell empty, so
+/// this placeholder keeps the table rectangular.
 const EMPTY: Option<KeypadButton> = None;
 
 /// Phone-style grid: soft keys and directions on top, T9 digits below.
@@ -68,11 +69,11 @@ pub const BUTTONS: [[Option<KeypadButton>; COLUMNS]; ROWS] = [
         button(KEY_OK, "OK"),
         button(KEY_RIGHT, ">"),
     ],
-    [EMPTY, button(KEY_DOWN, "v"), EMPTY],
+    [button(KEY_MENU, "M"), button(KEY_DOWN, "v"), EMPTY],
     [button(0, "1"), button(1, "2"), button(2, "3")],
     [button(3, "4"), button(4, "5"), button(5, "6")],
     [button(6, "7"), button(7, "8"), button(8, "9")],
-    [button(KEY_MENU, "M"), button(9, "0"), button(KEY_HASH, "#")],
+    [button(KEY_STAR, "*"), button(9, "0"), button(KEY_HASH, "#")],
 ];
 
 /// Tracks which keypad button the pointer is currently holding.
@@ -136,7 +137,7 @@ const COLOR_LABEL_SOFT: u32 = 0xFFFF_B168;
 const COLOR_LABEL_DPAD: u32 = 0xFF62_CBF7;
 /// Idle label on OK.
 const COLOR_LABEL_OK: u32 = 0xFF4A_DE80;
-/// Idle label on Menu and `#`.
+/// Idle label on Menu, `*` and `#`.
 const COLOR_LABEL_SYMBOL: u32 = 0xFFC6_A8FF;
 /// Text drawn on a lit chip.
 const COLOR_LABEL_INK: u32 = 0xFF09_0D13;
@@ -148,7 +149,7 @@ const COLOR_OK_PRESSED: u32 = 0xFF2F_C46E;
 const COLOR_DPAD_PRESSED: u32 = 0xFF2A_9FD0;
 /// Lit face for a digit key; digits stay neutral instead of tinted.
 const COLOR_DIGIT_PRESSED: u32 = 0xFF59_6A81;
-/// Lit face for Menu and `#`.
+/// Lit face for Menu, `*` and `#`.
 const COLOR_SYMBOL_PRESSED: u32 = 0xFFA4_7BE8;
 
 /// How one button is painted when idle and while held.
@@ -169,7 +170,7 @@ fn style(key: u8) -> ChipStyle {
         // OK doubles as digit 6, so both chips carry the confirm accent.
         KEY_OK => (COLOR_LABEL_OK, COLOR_OK_PRESSED),
         KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT => (COLOR_LABEL_DPAD, COLOR_DPAD_PRESSED),
-        KEY_MENU | KEY_HASH => (COLOR_LABEL_SYMBOL, COLOR_SYMBOL_PRESSED),
+        KEY_MENU | KEY_STAR | KEY_HASH => (COLOR_LABEL_SYMBOL, COLOR_SYMBOL_PRESSED),
         _ => (COLOR_LABEL_DIGIT, COLOR_DIGIT_PRESSED),
     };
     // Digits keep a light label on their lit face; the tinted function keys
@@ -632,6 +633,7 @@ fn glyph(character: char) -> Option<[u8; GLYPH_HEIGHT as usize]> {
         '8' => Some([0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110]),
         '9' => Some([0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100]),
         '#' => Some([0b01010, 0b01010, 0b11111, 0b01010, 0b11111, 0b01010, 0b01010]),
+        '*' => Some([0b00100, 0b10101, 0b01110, 0b11111, 0b01110, 0b10101, 0b00100]),
         'K' => Some([0b10001, 0b10010, 0b10100, 0b11000, 0b10100, 0b10010, 0b10001]),
         'L' => Some([0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b10000, 0b11111]),
         'M' => Some([0b10001, 0b11011, 0b10101, 0b10101, 0b10001, 0b10001, 0b10001]),
@@ -680,7 +682,9 @@ mod tests {
     #[test]
     fn every_guest_key_appears_once_except_ok_and_digit_six() {
         let keys = all_keys();
-        let expected = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 18, 25];
+        let expected = [
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 16, 18, 20, 25,
+        ];
         assert_eq!(keys, expected);
 
         let mut placed: Vec<u8> = BUTTONS
@@ -718,7 +722,7 @@ mod tests {
     }
 
     #[test]
-    fn down_row_is_a_single_key_with_empty_cells() {
+    fn down_row_keeps_menu_and_an_empty_cell_beside_down() {
         let layout = Layout::new(240, 320);
         let down = layout.button_rect(2, 1).unwrap();
         assert_eq!(down.width, layout.button_rect(0, 0).unwrap().width);
@@ -729,14 +733,21 @@ mod tests {
                 .key,
             KEY_DOWN
         );
-        for column in [0, 2] {
-            let cell = layout.button_rect(2, column).unwrap();
-            assert_eq!(cell.width, down.width);
-            assert_eq!(
-                layout.button_at(cell.x + cell.width / 2, cell.y + cell.height / 2),
-                None
-            );
-        }
+        let menu = layout.button_rect(2, 0).unwrap();
+        assert_eq!(menu.width, down.width);
+        assert_eq!(
+            layout
+                .button_at(menu.x + menu.width / 2, menu.y + menu.height / 2)
+                .unwrap()
+                .key,
+            KEY_MENU
+        );
+        let empty = layout.button_rect(2, 2).unwrap();
+        assert_eq!(empty.width, down.width);
+        assert_eq!(
+            layout.button_at(empty.x + empty.width / 2, empty.y + empty.height / 2),
+            None
+        );
     }
 
     #[test]
@@ -767,7 +778,7 @@ mod tests {
                 KEY_LEFT_SOFT | KEY_RIGHT_SOFT => COLOR_SOFT_PRESSED,
                 KEY_OK => COLOR_OK_PRESSED,
                 KEY_UP | KEY_DOWN | KEY_LEFT | KEY_RIGHT => COLOR_DPAD_PRESSED,
-                KEY_MENU | KEY_HASH => COLOR_SYMBOL_PRESSED,
+                KEY_MENU | KEY_STAR | KEY_HASH => COLOR_SYMBOL_PRESSED,
                 _ => COLOR_DIGIT_PRESSED,
             };
             assert!(frame.contains(&accent), "missing accent for key {key}");
@@ -791,21 +802,19 @@ mod tests {
     }
 
     #[test]
-    fn empty_down_row_cells_stay_panel_colored() {
+    fn empty_down_row_cell_stays_panel_colored() {
         let canvas = Layout::canvas_height(240, 320);
         let mut frame = vec![0; 240 * canvas as usize];
         draw(&mut frame, 240, canvas, 320, None);
         let layout = Layout::new(240, 320);
-        for column in [0, 2] {
-            let cell = layout.button_rect(2, column).unwrap();
-            for y in cell.y..cell.y + cell.height {
-                for x in cell.x..cell.x + cell.width {
-                    assert_eq!(
-                        frame[y as usize * 240 + x as usize],
-                        COLOR_PANEL,
-                        "empty cell {column} painted at {x},{y}"
-                    );
-                }
+        let cell = layout.button_rect(2, 2).unwrap();
+        for y in cell.y..cell.y + cell.height {
+            for x in cell.x..cell.x + cell.width {
+                assert_eq!(
+                    frame[y as usize * 240 + x as usize],
+                    COLOR_PANEL,
+                    "empty cell painted at {x},{y}"
+                );
             }
         }
     }
