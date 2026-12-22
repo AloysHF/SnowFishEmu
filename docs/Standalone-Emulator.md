@@ -175,7 +175,11 @@ below the 240x320 game screen:
 snowfishemu path/to/game.app --virtual-keypad
 ```
 
-The window grows to fit the dock. Clicking a key with the left mouse button
+The window grows to fit the dock. The layout follows the guest screen
+orientation: a landscape screen would split the keys into two side rails
+flanking the centred game, but this handset's fixed 240x320 screen is
+portrait, so it always uses the dock below the game. Clicking a key with the
+left mouse button
 presses the matching guest key and holds it while the pointer stays on the
 button, so directions and other holds behave like the keyboard. The dock
 covers the soft keys, directions, OK, the T9 digits, Menu, `*` and `#`; the

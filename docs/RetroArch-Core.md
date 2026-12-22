@@ -151,7 +151,9 @@ Open **Settings > Core Options** in RetroArch to configure the core.
 ### Virtual Phone Keypad
 
 With **Virtual Phone Keypad** enabled the core presents a taller 240x559
-canvas: the 240x320 game screen with a phone-style keypad docked below it.
+canvas: the 240x320 game screen with a phone-style keypad docked below it
+(the layout is orientation-aware and would use side rails on a landscape
+screen, but the handset's fixed 240x320 surface is portrait).
 Clicking or tapping a key presses the matching guest key, and the key stays
 held while the pointer rests on it, so holds work the same as on a physical
 keyboard. The dock covers the soft keys, directions, OK, the T9 digits,
