@@ -161,12 +161,8 @@ fn main() -> Result<()> {
     }
 
     let scale = args.scale.unwrap_or(2).max(1) as usize;
-    let canvas_height = if args.virtual_keypad {
-        Layout::canvas_height(FB_WIDTH, FB_HEIGHT)
-    } else {
-        FB_HEIGHT
-    };
-    let width = FB_WIDTH as usize * scale;
+    let (canvas_width, canvas_height) = canvas_size(args.virtual_keypad);
+    let width = canvas_width as usize * scale;
     let height = canvas_height as usize * scale;
     // The Windows backend retains the buffer pointer for paint messages.
     let mut pixels = vec![0; height * width];
@@ -191,12 +187,14 @@ fn main() -> Result<()> {
     let mut gamepad = gamepad::GamepadMapper::new();
     let mut frame_start = std::time::Instant::now();
     while window.is_open() && !window.is_key_down(minifb::Key::Escape) {
+        let layout = Layout::new(FB_WIDTH, FB_HEIGHT);
         let pointer = pointer_canvas(&window, args.virtual_keypad);
         keypad.set(if args.virtual_keypad {
             pointer.and_then(|(canvas_x, canvas_y)| {
-                (canvas_y >= FB_HEIGHT as i32)
+                layout
+                    .in_keypad_area(canvas_x, canvas_y)
                     .then(|| {
-                        Layout::new(FB_WIDTH, FB_HEIGHT)
+                        layout
                             .button_at(canvas_x, canvas_y)
                             .map(|button| button.key)
                     })
@@ -206,12 +204,17 @@ fn main() -> Result<()> {
             None
         });
         let touch = pointer.and_then(|(canvas_x, canvas_y)| {
-            if args.virtual_keypad && canvas_y >= FB_HEIGHT as i32 {
+            if args.virtual_keypad && layout.in_keypad_area(canvas_x, canvas_y) {
                 None
             } else {
+                let (guest_x, guest_y) = if args.virtual_keypad {
+                    (layout.guest_x(), layout.guest_y())
+                } else {
+                    (0, 0)
+                };
                 Some((
-                    canvas_x.clamp(0, FB_WIDTH as i32 - 1) as u16,
-                    canvas_y.clamp(0, FB_HEIGHT as i32 - 1) as u16,
+                    (canvas_x - guest_x).clamp(0, FB_WIDTH as i32 - 1) as u16,
+                    (canvas_y - guest_y).clamp(0, FB_HEIGHT as i32 - 1) as u16,
                 ))
             }
         });
@@ -234,12 +237,19 @@ fn main() -> Result<()> {
         }
         // A keypad press changes the dock without touching the guest
         // framebuffer, so with the keypad on, every frame is recomposed.
-        let frame = (args.virtual_keypad || machine.take_dirty())
-            .then(|| compose_frame(&machine, args.virtual_keypad, canvas_height, keypad.held()));
+        let frame = (args.virtual_keypad || machine.take_dirty()).then(|| {
+            compose_frame(
+                &machine,
+                args.virtual_keypad,
+                canvas_width,
+                canvas_height,
+                keypad.held(),
+            )
+        });
         present_frame(
             frame.as_deref(),
             &mut pixels,
-            FB_WIDTH as usize,
+            canvas_width as usize,
             canvas_height as usize,
             scale,
             |pixels| window.update_with_buffer(pixels, width, height),
@@ -341,12 +351,8 @@ fn capture_screenshot(
     }
     let nonzero = guest.iter().filter(|pixel| **pixel != 0).count();
     info!("frame nonzero={nonzero} colors={}", colors.len());
-    let canvas_height = if virtual_keypad {
-        Layout::canvas_height(FB_WIDTH, FB_HEIGHT)
-    } else {
-        FB_HEIGHT
-    };
-    let pixels = compose_frame(machine, virtual_keypad, canvas_height, None);
+    let (canvas_width, canvas_height) = canvas_size(virtual_keypad);
+    let pixels = compose_frame(machine, virtual_keypad, canvas_width, canvas_height, None);
     // The presentation words carry 5-6-5 RGB expanded from the guest's
     // RGB565 surface; pack them back into RGB8 bytes for the PNG.
     let rgb: Vec<u8> = pixels
@@ -363,24 +369,61 @@ fn capture_screenshot(
             ]
         })
         .collect();
-    image::save_buffer(path, &rgb, FB_WIDTH, canvas_height, image::ColorType::Rgb8)
-        .with_context(|| format!("failed to save screenshot: {}", path.display()))?;
+    image::save_buffer(
+        path,
+        &rgb,
+        canvas_width,
+        canvas_height,
+        image::ColorType::Rgb8,
+    )
+    .with_context(|| format!("failed to save screenshot: {}", path.display()))?;
     info!("Screenshot saved to: {}", path.display());
     Ok(())
 }
 
-/// The guest frame, extended with the keypad dock when it is enabled.
+/// Presented canvas size: guest size, or the guest plus the keypad dock
+/// (portrait) / side rails (landscape).
+fn canvas_size(virtual_keypad: bool) -> (u32, u32) {
+    if !virtual_keypad {
+        return (FB_WIDTH, FB_HEIGHT);
+    }
+    if Layout::new(FB_WIDTH, FB_HEIGHT).is_landscape() {
+        (Layout::canvas_width(FB_WIDTH, FB_HEIGHT), FB_HEIGHT)
+    } else {
+        (FB_WIDTH, Layout::canvas_height(FB_WIDTH, FB_HEIGHT))
+    }
+}
+
+/// Compose the guest frame into a canvas-sized buffer at the layout's guest
+/// origin, then paint the keypad area around it.
 fn compose_frame(
     machine: &SnowFishMachine,
     virtual_keypad: bool,
+    canvas_width: u32,
     canvas_height: u32,
     held: Option<u8>,
 ) -> Vec<u32> {
-    let mut pixels = machine.frame_pixels();
-    if virtual_keypad {
-        pixels.resize(FB_WIDTH as usize * canvas_height as usize, 0xFF10_161C);
-        virtual_keypad::draw(&mut pixels, FB_WIDTH, canvas_height, FB_HEIGHT, held);
+    let guest = machine.frame_pixels();
+    if !virtual_keypad {
+        return guest;
     }
+    let layout = Layout::new(FB_WIDTH, FB_HEIGHT);
+    let guest_x = layout.guest_x() as usize;
+    let guest_y = layout.guest_y() as usize;
+    let mut pixels = vec![0xFF10_161C; canvas_width as usize * canvas_height as usize];
+    for row in 0..FB_HEIGHT as usize {
+        let src = row * FB_WIDTH as usize;
+        let dst = (row + guest_y) * canvas_width as usize + guest_x;
+        pixels[dst..dst + FB_WIDTH as usize].copy_from_slice(&guest[src..src + FB_WIDTH as usize]);
+    }
+    virtual_keypad::draw(
+        &mut pixels,
+        canvas_width,
+        canvas_height,
+        FB_WIDTH,
+        FB_HEIGHT,
+        held,
+    );
     pixels
 }
 
@@ -398,13 +441,9 @@ fn pointer_canvas(window: &minifb::Window, virtual_keypad: bool) -> Option<(i32,
     if window_width == 0 || window_height == 0 {
         return None;
     }
-    let canvas_height = if virtual_keypad {
-        Layout::canvas_height(FB_WIDTH, FB_HEIGHT)
-    } else {
-        FB_HEIGHT
-    };
+    let (canvas_width, canvas_height) = canvas_size(virtual_keypad);
     Some((
-        (mouse_x * FB_WIDTH as f32 / window_width as f32) as i32,
+        (mouse_x * canvas_width as f32 / window_width as f32) as i32,
         (mouse_y * canvas_height as f32 / window_height as f32) as i32,
     ))
 }

@@ -63,8 +63,9 @@ frontend, resolved from the content path (see
   music initially silent. Reset restores the music state from fresh boot.
 - Input descriptors for frontend button labeling
 - Guest pen/touch input on the game screen driven by the pointer device
-- An optional on-screen phone keypad that docks below the guest screen and
-  is driven by the pointer device (mouse or touchscreen)
+- An optional on-screen phone keypad drawn around the guest screen — a dock
+  below in portrait, side rails in landscape — and driven by the pointer
+  device (mouse or touchscreen)
 - Audio: the music slot renders MIDI to 44.1 kHz stereo using an 8 kHz
   mono synthesizer. The core sends 735 stereo frames per 60 Hz callback,
   including across loop boundaries. It supplies silence when music ends.
@@ -146,20 +147,29 @@ Open **Settings > Core Options** in RetroArch to configure the core.
 | Option | Choices (default first) | Description |
 |---|---|---|
 | CPU/HLE Debug Logging | disabled, enabled | Forward debug-level core logs to the frontend log |
-| Virtual Phone Keypad | disabled, enabled | Draw the phone keypad below the game and drive it with the mouse or touchscreen |
+| Virtual Phone Keypad | disabled, enabled | Draw the phone keypad around the game (dock in portrait, side rails in landscape) and drive it with the mouse or touchscreen |
 
 ### Virtual Phone Keypad
 
-With **Virtual Phone Keypad** enabled the core presents a taller 240x559
-canvas: the 240x320 game screen with a phone-style keypad docked below it.
-Clicking or tapping a key presses the matching guest key, and the key stays
-held while the pointer rests on it, so holds work the same as on a physical
-keyboard. The dock covers the soft keys, directions, OK, the T9 digits,
-Menu, `*` and `#`. RetroDroid hides its own touch overlay while this option is
-on, because the core draws the controls itself.
+With **Virtual Phone Keypad** enabled the core grows the presented canvas to
+fit a phone-style keypad around the 240x320 game screen. The layout follows
+the host display orientation reported by the frontend through the private
+environment command `RETRO_ENVIRONMENT_GET_HOST_ORIENTATION` (`0x20001`): a
+portrait host gets a taller 240x559 canvas with the keypad docked below the
+game, a landscape host gets two 3×4 side rails flanking the centred game.
+Without that report the core falls back to the guest screen orientation,
+which is always portrait here. Clicking or tapping a key presses the matching
+guest key, and the key stays held while the pointer rests on it, so holds
+work the same as on a physical keyboard. The keypad covers the soft keys,
+directions, OK, the T9 digits, `*` and `#`; the two outer cells of the down
+row render decorative green answer and red hang-up handset keys that emit no
+key. The virtual M (menu) key was removed to make room for the answer key —
+Menu remains available from a keyboard or a gamepad. RetroDroid hides its own
+touch overlay while this option is on, because the core draws the controls
+itself.
 
 The pointer maps onto the presented canvas, and the frontend is notified of
-the new geometry when the option is toggled, so the dock never overlaps the
+the new geometry when the option is toggled, so the keypad never overlaps the
 game screen.
 
 Outside the dock, the pointer over the 240x320 game screen drives the guest
