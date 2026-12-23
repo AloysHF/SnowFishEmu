@@ -46,7 +46,7 @@ snowfishemu [OPTIONS] <PATH>
 | `-S, --screenshot <PATH>` | path | — | Run headlessly, save a PNG screenshot, then exit. |
 | `--screenshot-frames <COUNT>` | integer | `30` | Frames to run before capturing. |
 | `--press <FRAME:KEY>` | `FRAME:KEY` (repeatable) | — | Scripted phone-key press at an exact frame, using the core's key indices (10 = left soft key, 5 = OK, 25 = right soft key). Headless and screenshot runs only. |
-| `--virtual-keypad` | flag | off | Draw an on-screen phone keypad below the game and click it with the mouse; the game area still receives guest pen/touch input. |
+| `--virtual-keypad` | flag | off | Draw an on-screen phone keypad around the game (dock below in portrait, side rails in landscape) and click it with the mouse; the game area still receives guest pen/touch input. |
 | `--remap <GUEST_KEY:KEY>` | `GUEST_KEY:KEY` (repeatable) | — | Remap a guest key to a host key. |
 | `-v, --verbose` | flag | off | Enable debug logging. |
 
@@ -144,8 +144,8 @@ events: press sends pen down (selector 7), dragging sends pen move (selector
 9), and release sends pen up (selector 8) with the coordinates packed as
 `(x << 16) | y`. Titles with touch controls respond to clicks or drags;
 keypad-only titles ignore them. With `--virtual-keypad` enabled, the area
-below the game screen becomes the clickable keypad dock instead, while the
-game area keeps sending guest pen input.
+around the game screen becomes the clickable keypad instead, while the game
+area keeps sending guest pen input.
 
 ### Key remapping
 
@@ -175,16 +175,18 @@ below the 240x320 game screen:
 snowfishemu path/to/game.app --virtual-keypad
 ```
 
-The window grows to fit the dock. The layout follows the guest screen
-orientation: a landscape screen would split the keys into two side rails
-flanking the centred game, but this handset's fixed 240x320 screen is
-portrait, so it always uses the dock below the game. Clicking a key with the
-left mouse button
-presses the matching guest key and holds it while the pointer stays on the
-button, so directions and other holds behave like the keyboard. The dock
-covers the soft keys, directions, OK, the T9 digits, Menu, `*` and `#`; the
-keyboard and a connected gamepad keep working alongside it. Mouse presses on
-the game area above the dock are forwarded to the guest as pen/touch events.
+The window grows to fit the keypad. The standalone frontend follows the guest
+screen orientation: a landscape screen splits the keys into two side rails
+flanking the centred game, while this handset's fixed 240x320 screen is
+portrait, so it uses the dock below the game. Clicking a key with the left
+mouse button presses the matching guest key and holds it while the pointer
+stays on the button, so directions and other holds behave like the keyboard.
+The keypad covers the soft keys, directions, OK, the T9 digits, `*` and `#`,
+plus decorative green answer and red hang-up handset keys in the two outer
+cells of the down row that emit no guest key (the virtual M menu key was
+removed; Menu stays available from a keyboard or gamepad). The keyboard and
+a connected gamepad keep working alongside it. Mouse presses on the game
+area are forwarded to the guest as pen/touch events.
 
 ## Offline Startup
 

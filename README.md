@@ -118,8 +118,9 @@ Standalone (240x320 window, keyboard and gamepad controls):
 snowfishemu <path/to/game.app> [--scale N]
 ```
 
-Pass `--virtual-keypad` to draw a clickable phone keypad below the game
-screen; clicking or dragging the game area itself sends guest pen/touch
+Pass `--virtual-keypad` to draw a clickable phone keypad around the game
+screen (a dock below in portrait, side rails in landscape); clicking or
+dragging the game area itself sends guest pen/touch
 events to titles that support them (see the
 [Standalone Emulator](docs/Standalone-Emulator.md#mouse-and-touch) guide).
 Rebind any guest key with a repeatable `--remap GUEST_KEY:KEY`
@@ -300,7 +301,8 @@ content.
   states load with music initially silent.
 - Pointer input: the game screen forwards guest pen/touch events (down,
   move, up), while the virtual phone keypad option adds mouse/touch-driven
-  controls below the game.
+  controls around the game — a dock below in portrait, side rails in
+  landscape when the host is held sideways.
 - Core options: CPU/HLE debug logging and the virtual phone keypad.
 - Resource file: the core serves the same optional sibling resource file
   as the standalone frontend (see above), resolved from the content path.

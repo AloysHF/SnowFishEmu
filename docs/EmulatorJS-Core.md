@@ -148,7 +148,8 @@ OK/6 slot). The exact keys for EmulatorJS's own keyboard mapping are shown
 in its control settings. Touch controls and physical gamepads are provided
 by EmulatorJS and arrive through the libretro pointer and RetroPad devices;
 pointer input over the game screen is forwarded to the guest as pen/touch
-events, and the virtual keypad option adds the dock below it.
+events, and the virtual keypad option draws the keypad around it (a dock
+below in portrait, side rails in landscape).
 
 ## Saves
 

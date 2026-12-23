@@ -23,7 +23,7 @@ crates/
 │       ├── lz.rs             # Bit-exact LZ stream decompressor port
 │       ├── font.rs           # Embedded Unicode bitmap font rasterizer
 │       ├── save.rs           # SFEMSTAT save-state envelope and codec
-│       ├── virtual_keypad.rs # On-screen keypad dock layout and rendering
+│       ├── virtual_keypad.rs # On-screen keypad (dock or side rails) layout and rendering
 │       └── sdk.rs            # Guest SDK service adapters
 ├── snowfishemu/              # Standalone binary (→ snowfishemu)
 ├── snowfishemu-tools/        # sfa_info inspector, sfa_disasm disassembler, sfa_headless harness
