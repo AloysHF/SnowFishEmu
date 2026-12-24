@@ -20,9 +20,15 @@ gives the C cores, for the buildbot's own packaging pipeline.
 
 1. Download `snowfishemu_libretro.vpk` from the
    [Releases](https://github.com/AloysHF/SnowFishEmu/releases) page.
-2. Copy it to the memory card and install it with VitaShell, or install it
-   directly in the Vita3K emulator.
-3. Start RetroArch from the LiveArea bubble and load content as usual.
+2. On a real Vita, install the Pigs In A Blanket (PIB) shader-compiler
+   modules at `ur0:data/external/libScePiglet.suprx` and
+   `ur0:data/external/libshacccg.suprx` — the
+   [PIB Configuration Tool](https://github.com/SonicMastr/PIB-Configuration-Tool/releases)
+   and ShaRKF00D both install them. Without these modules RetroArch's GL
+   video driver exits with `C2-12828-1` during startup.
+3. Copy the VPK to the memory card and install it with VitaShell, or install
+   it directly in the Vita3K emulator.
+4. Start RetroArch from the LiveArea bubble and load content as usual.
 
 The VPK's TITLE_ID is `SNOW00001`, so it can be installed alongside the other
 emulator VPKs without replacing them. A single multi-core VPK (salamander
@@ -70,9 +76,10 @@ compiled and unit-tested on the host through `cfg(test)`.
 
 ## Known limitations
 
-- Neither the VPK nor the linked ELF has been run on a Vita or in Vita3K
-  yet. The build is verified by the symbol gate and by the link itself; the
-  console run is still to happen.
+- Boot was verified on a real Vita (Enso 3.65 with the PIB modules
+  installed): RetroArch 1.22.2 reaches the XMB menu with the core loaded and
+  no errors in `retroarch.log`. Content loading for individual titles was not
+  part of that run, and the VPK has not been tried in Vita3K.
 - ZIP extraction uses `std::env::temp_dir()` (`TMPDIR`, else `/tmp`). That
   path being writable on a real Vita has not been checked; if it is not,
   only ZIP content loading is affected, and `src/temp.rs` is where a
@@ -93,6 +100,10 @@ compiled and unit-tested on the host through `cfg(test)`.
   `retroarch_vita.vpk`; the ELF contains the SnowFishEmu emulation symbols.
 - All of the above was run locally against VitaSDK 2026.08 before the CI
   job was written; CI repeats the same steps in the buildbot image.
+- On a real Vita (Enso 3.65 with the PIB modules): RetroArch 1.22.2 opens
+  the XMB menu with the core loaded over the GL video driver (`vita` EGL
+  context), reports the core's 320x240 @ 59.9401 Hz geometry, and leaves no
+  `[ERROR]` line in `retroarch.log`.
 
 ## Building locally
 
