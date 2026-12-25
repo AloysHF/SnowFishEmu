@@ -153,6 +153,7 @@ cat > retroarch/psv_core_setup.h <<'EOF'
 #define PSV_CORE_NAME "SnowFishEmu"
 #define PSV_CORE_PLAYLIST_FILE "snowfish.lpl"
 EOF
+cp res/logo_psv.png retroarch/pkg/vita/assets/ICON0.PNG
 make -C retroarch -f Makefile.vita HAVE_VITAGLES=1 VITA_TITLE_ID=SNOW00001 VITA_TITLE_NAME="SnowFishEmu RetroArch" -j"$(nproc)"
 # -> retroarch/retroarch_vita.vpk
 ```
