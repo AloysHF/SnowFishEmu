@@ -682,7 +682,7 @@ jobs:
           # HAVE_VITAGLES=1 is the piglet path RetroArch's own CI builds.
           cp target/armv7-sony-vita-newlibeabihf/release/libsnowfishemu.a \
             retroarch/libretro_vita.a
-          make -C retroarch -f Makefile.vita HAVE_VITAGLES=1 -j"$(nproc)"
+          make -C retroarch -f Makefile.vita HAVE_VITAGLES=1 VITA_TITLE_ID=SNOW00001 VITA_TITLE_NAME="SnowFishEmu RetroArch" -j"$(nproc)"
           ls -la retroarch/retroarch_vita.vpk
 
       - name: Stage libretro core
@@ -829,7 +829,7 @@ jobs:
             ### PlayStation Vita libretro core
             - `snowfishemu-vita-libretro.tar.gz` contains
               `snowfishemu_libretro.vpk`, RetroArch with the core statically
-              linked (TITLE_ID `RETROARCH`), plus `snowfishemu_libretro.info`.
+              linked (TITLE_ID `SNOW00001`), plus `snowfishemu_libretro.info`.
               Install the VPK with VitaShell.
             ### EmulatorJS core (for browser play)
             - `snowfishemu-emulatorjs.zip` is ready to drop into an EmulatorJS
