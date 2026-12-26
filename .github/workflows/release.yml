@@ -688,10 +688,10 @@ jobs:
           # Generate the per-core game library configuration header used by
           # the fork's PS Vita static-core setup.
           cat > retroarch/psv_core_setup.h <<'EOF'
-          #define PSV_CORE_GAME_DIR "ux0:/data/snowfish"
+          #define PSV_CORE_GAME_DIR "ux0:/retrovita/roms/snowfishemu"
           #define PSV_CORE_GAME_EXTENSIONS "app|zip"
           #define PSV_CORE_NAME "SnowFishEmu"
-          #define PSV_CORE_PLAYLIST_FILE "snowfish.lpl"
+          #define PSV_CORE_PLAYLIST_FILE "snowfishemu.lpl"
           EOF
           cp res/logo_psv.png retroarch/pkg/vita/assets/ICON0.PNG
           make -C retroarch -f Makefile.vita HAVE_VITAGLES=1 VITA_TITLE_ID=SNOW00001 VITA_TITLE_NAME="SnowFishEmu RetroArch" -j"$(nproc)"
