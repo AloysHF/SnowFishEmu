@@ -177,7 +177,9 @@ phone with a SIM. With both offline services enabled, a recognized SDK
 tariff registration uses its channel-unavailable branch to avoid a carrier
 request. The frame loop closes the SDK dialog and calls the registered
 callback with result `0` (success). The game then runs its original
-success handler.
+success handler. Enabling the purchase-service response is controlled by
+`set_free_play(bool)` in the library, or `--no-free-play` / `SF_FREE_PLAY=0`
+as opt-outs in the frontends.
 
 `+0x524` is the generic service lookup and takes two shapes:
 
