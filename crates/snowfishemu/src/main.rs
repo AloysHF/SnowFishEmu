@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 
 mod gamepad;
 mod input;
+mod launcher;
 use input::{KeyboardMapper, RemapSpec};
 
 /// MTK key codes for the frontend's key map, mirroring the platform's
@@ -114,6 +115,16 @@ fn parse_presses(specs: &[String]) -> Result<Vec<Press>> {
 }
 
 fn main() -> Result<()> {
+    // Bare executable (for example a Windows double-click) opens the shared
+    // launcher instead of printing a CLI error into a console that vanishes.
+    // Any argument keeps the existing command-line behaviour unchanged.
+    if std::env::args_os().len() == 1 {
+        return launcher::run();
+    }
+    run_cli()
+}
+
+fn run_cli() -> Result<()> {
     let args = Args::parse();
     let log_level = if args.verbose {
         log::LevelFilter::Debug

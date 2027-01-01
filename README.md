@@ -112,6 +112,12 @@ See the [Standalone Emulator](docs/Standalone-Emulator.md) guide for
 installation, keyboard controls, offline startup switches, resource files,
 the headless harness, and all command-line options.
 
+Running `snowfishemu` without any arguments opens a GUI launcher (pick an
+`.app` package or drag it in; preview and copy the equivalent command line,
+and add extra CLI arguments via a picker with completions and live
+validation). Passing any argument keeps the command-line behaviour below
+unchanged.
+
 Standalone (240x320 window, keyboard and gamepad controls):
 
 ```sh
